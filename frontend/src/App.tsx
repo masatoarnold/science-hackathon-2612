@@ -1,47 +1,81 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { APITester } from "./APITester";
+import { useState, type FormEvent } from "react";
+import { Send } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import "./index.css";
 
-import logo from "./logo.svg";
-import reactLogo from "./react.svg";
+type Message = {
+  id: number;
+  content: string;
+  sender: "bot" | "user";
+};
+
+const initialMessages: Message[] = [
+  {
+    id: 1,
+    sender: "bot",
+    content: "Hallo! Wobei kann ich dich heute unterstützen?",
+  },
+];
 
 export function App() {
+  const [messages, setMessages] = useState(initialMessages);
+  const [message, setMessage] = useState("");
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const content = message.trim();
+    if (!content) return;
+
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      { id: Date.now(), sender: "user", content },
+    ]);
+    setMessage("");
+  }
+
   return (
-    <div className="container mx-auto p-8 text-center relative z-10">
-      <div className="flex justify-center items-center gap-8 mb-8">
-        <img
-          src={logo}
-          alt="Bun Logo"
-          className="h-36 p-6 transition-all duration-300 hover:drop-shadow-[0_0_2em_#646cffaa] scale-120"
-        />
-        <img
-          src={reactLogo}
-          alt="React Logo"
-          className="h-36 p-6 transition-all duration-300 hover:drop-shadow-[0_0_2em_#61dafbaa] [animation:spin_20s_linear_infinite]"
-        />
-      </div>
-      <Card>
-        <CardHeader className="gap-4">
-          <CardTitle className="text-3xl font-bold">Bun + React</CardTitle>
-          <CardDescription>
-            Edit{" "}
-            <code className="rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono">
-              src/App.tsx
-            </code>{" "}
-            and save to test HMR
-          </CardDescription>
+    <main className="flex min-h-screen w-full items-center justify-center p-4 sm:p-6">
+      <Card className="flex h-[min(720px,calc(100vh-2rem))] w-full max-w-3xl gap-0 overflow-hidden">
+        <CardHeader className="border-b px-6 py-5">
+          <CardTitle>Fusionbot</CardTitle>
         </CardHeader>
-        <CardContent>
-          <APITester />
+
+        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5" aria-live="polite">
+            {messages.map((chatMessage) => (
+              <div
+                key={chatMessage.id}
+                className={
+                  chatMessage.sender === "user"
+                    ? "max-w-[80%] self-end rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground"
+                    : "max-w-[80%] self-start rounded-lg bg-muted px-4 py-3 text-sm"
+                }
+              >
+                {chatMessage.content}
+              </div>
+            ))}
+          </div>
+
+          <form className="flex gap-3 border-t p-4" onSubmit={handleSubmit}>
+            <Textarea
+              aria-label="Nachricht"
+              className="min-h-10 resize-none"
+              onChange={(event) => setMessage(event.target.value)}
+              placeholder="Nachricht schreiben..."
+              rows={1}
+              value={message}
+            />
+            <Button aria-label="Nachricht senden" size="icon" type="submit">
+              <Send />
+            </Button>
+          </form>
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }
 
