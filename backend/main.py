@@ -7,14 +7,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .design import configuration
 from .jobs import Jobs
-
 
 MAX_BODY = 256 * 1024
 FRONTEND_ORIGINS = {"http://localhost:3000", "http://127.0.0.1:3000"}
 
 
-def create_server(jobs: Jobs, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
+def create_server(
+    jobs: Jobs, host: str = "127.0.0.1", port: int = 8000
+) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def send_json(self, status: int, data: dict) -> None:
             body = json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
@@ -56,21 +58,32 @@ def create_server(jobs: Jobs, host: str = "127.0.0.1", port: int = 8000) -> Thre
                 self.send_json(503, {"error": str(error)})
             except Exception:
                 logging.exception("API-Anfrage fehlgeschlagen")
-                self.send_json(500, {"error": "Interner Fehler; siehe Backend-Protokoll."})
+                self.send_json(
+                    500, {"error": "Interner Fehler; siehe Backend-Protokoll."}
+                )
 
         def route(self) -> None:
             parts = urlsplit(self.path).path.strip("/").split("/")
             if self.command == "GET" and parts == ["health"]:
-                self.send_json(200, {
-                    "status": "ok",
-                    "simulator_ready": jobs.executable.is_file() and (jobs.installation / "tables").is_dir(),
-                })
+                self.send_json(
+                    200,
+                    {
+                        "status": "ok",
+                        "simulator_ready": jobs.executable.is_file()
+                        and (jobs.installation / "tables").is_dir(),
+                    },
+                )
+            elif self.command == "GET" and parts == ["design", "config"]:
+                self.send_json(200, configuration(jobs.installation))
             elif self.command == "GET" and parts == ["runs"]:
                 self.send_json(200, {"runs": jobs.list()})
             elif self.command == "POST" and parts == ["runs"]:
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= MAX_BODY:
-                    self.send_json(413, {"error": "JSON-Eingabe muss 1 bis 262144 Bytes enthalten."})
+                    self.send_json(
+                        413,
+                        {"error": "JSON-Eingabe muss 1 bis 262144 Bytes enthalten."},
+                    )
                     return
                 payload = json.loads(self.rfile.read(length))
                 if not isinstance(payload, dict):
@@ -84,9 +97,17 @@ def create_server(jobs: Jobs, host: str = "127.0.0.1", port: int = 8000) -> Thre
                     self.send_json(200, job)
                 elif self.command == "GET" and parts[2:] == ["results"]:
                     if job["status"] != "completed":
-                        self.send_json(409, {"error": "Ergebnisse sind noch nicht verfügbar.", "status": job["status"]})
+                        self.send_json(
+                            409,
+                            {
+                                "error": "Ergebnisse sind noch nicht verfügbar.",
+                                "status": job["status"],
+                            },
+                        )
                     else:
-                        self.send_json(200, json.loads((folder / "results.json").read_text()))
+                        self.send_json(
+                            200, json.loads((folder / "results.json").read_text())
+                        )
                 elif self.command == "GET" and parts[2:] == ["logs"]:
                     path = folder / "run.log"
                     size = path.stat().st_size if path.exists() else 0

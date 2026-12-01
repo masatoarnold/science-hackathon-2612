@@ -130,14 +130,14 @@ The frontend development server may listen on network interfaces as well as loca
 ## 6. Verify a real simulation
 
 1. In the simulation panel, check that it says **MULTI-IFE ist bereit.**
-2. Select **Beispiel 2015DIR**.
+2. Wait for the **Challenge-Design** form to load. Keep the initial 351 nm / 1 MJ design, or edit the DT radius, ablator layers, pulse, and numerical settings. The initial values are a starting point, not an optimized design.
 3. Click **Simulation starten**.
 4. Wait for **Abgeschlossen**. Status updates automatically once per second.
 5. Inspect the results and expand **Simulationsprotokoll**. A successful simulator log contains `normal program termination`.
 
-Each run is saved in `backend/runs/` in its own ID-named directory, containing the input (`fort.12`), log (`run.log`), simulator outputs, job status (`job.json`), and, after successful processing, `results.json`.
+Each run is saved in `backend/runs/` in its own ID-named directory, containing the submitted design (`design.json` for form submissions), generated input (`fort.12`), log (`run.log`), simulator outputs, job status (`job.json`), and, after successful processing, `results.json`.
 
-**Abgeschlossen confirms successful execution and result parsing, not challenge compliance.** The examples are installation checks. Physics settings, laser constraints, materials, and completion to 100 ns are not fully validated; jobs currently return `challenge_validated: false`.
+**Abgeschlossen confirms successful execution and result parsing, not challenge compliance.** For form submissions, the backend enforces fixed input settings and checks pulse power, timing, and integrated input energy. Physical plausibility, delivered energy/power, scoring zoning, and actual completion to 100 ns are not certified; jobs still return `challenge_validated: false`. Fixed challenge requirements are displayed read-only in the form. Al/Be and DT/DT20keV are supported material presets; CH/HDC, unregistered materials, and custom table uploads are not supported by the form.
 
 The chat is currently a local message interface, not an AI simulation agent. Start simulations using the simulation panel.
 
@@ -156,16 +156,16 @@ The automated workflow tests mock the simulator; they do not replace the real ru
 
 ## Troubleshooting
 
-| Symptom | Check |
-| --- | --- |
-| `gfortran`, `python3`, or `bun` not found | Enter the Nix shell again, or install the missing tool. New terminals do not inherit a previous terminal's Nix shell. |
-| `No module named backend` | Start Python from the project root, not from inside `backend/`. |
-| Backend not reachable | Keep terminal 1 running and check its errors. The frontend connects to `http://127.0.0.1:8000`. |
-| MULTI-IFE not configured | Check for `backend/.multi-ife/multi-ife` and `backend/.multi-ife/tables/`. |
-| Binary cannot execute or runtime library is missing | Recompile locally using step 3. A binary copied from another PC may be incompatible. |
-| Address already in use | Stop the other application using port 8000 or 3000. Changing just the backend port is insufficient because the frontend URL is fixed. |
-| Run fails | Read the error and Simulationsprotokoll in the UI, or `run.log` in that run's directory. |
-| Run exceeds the default time limit | Restart the backend with a larger timeout, for example `MULTI_IFE_TIMEOUT=900 python3 -m backend.main`, then submit a new run. |
-| Custom input rejected | Provide a complete Fortran namelist with `nreduce = 1`. Required tables must already exist in the backend installation; uploading custom tables is not implemented. |
+| Symptom                                             | Check                                                                                                                                                                                                                                                             |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gfortran`, `python3`, or `bun` not found           | Enter the Nix shell again, or install the missing tool. New terminals do not inherit a previous terminal's Nix shell.                                                                                                                                             |
+| `No module named backend`                           | Start Python from the project root, not from inside `backend/`.                                                                                                                                                                                                   |
+| Backend not reachable                               | Keep terminal 1 running and check its errors. The frontend connects to `http://127.0.0.1:8000`.                                                                                                                                                                   |
+| MULTI-IFE not configured                            | Check for `backend/.multi-ife/multi-ife` and `backend/.multi-ife/tables/`.                                                                                                                                                                                        |
+| Binary cannot execute or runtime library is missing | Recompile locally using step 3. A binary copied from another PC may be incompatible.                                                                                                                                                                              |
+| Address already in use                              | Stop the other application using port 8000 or 3000. Changing just the backend port is insufficient because the frontend URL is fixed.                                                                                                                             |
+| Run fails                                           | Read the error and Simulationsprotokoll in the UI, or `run.log` in that run's directory.                                                                                                                                                                          |
+| Run exceeds the default time limit                  | Restart the backend with a larger timeout, for example `MULTI_IFE_TIMEOUT=900 python3 -m backend.main`, then submit a new run.                                                                                                                                    |
+| Design rejected                                     | Read the validation message. Pulse energy must match the selected category, power must remain within 330 TW, and points must be at least 0.1 ns apart within 0–15 ns, with zero-power endpoints. Use the scaling button after changing wavelength if appropriate. |
 
 Stop the frontend and backend with **Ctrl+C** in their respective terminals. Backend shutdown cancels queued/running jobs; completed results remain on disk.

@@ -1,3 +1,5 @@
+import type { ChallengeDesign, DesignConfiguration } from "./challenge-design";
+
 export type RunStatus =
   | "queued"
   | "running"
@@ -28,7 +30,8 @@ export type SimulationRun = {
   summary: SimulationResult | null;
 };
 
-export type SimulationInput = { example: string } | { input_text: string };
+export type SimulationInput =
+  { design: ChallengeDesign } | { example: string } | { input_text: string };
 
 export const API_URL = "http://127.0.0.1:8000";
 
@@ -44,7 +47,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    throw new Error("Backend nicht erreichbar. Bitte den Python-Server auf Port 8000 starten.");
+    throw new Error(
+      "Backend nicht erreichbar. Bitte den Python-Server auf Port 8000 starten.",
+    );
   }
   const body = await response.json();
   if (!response.ok) {
@@ -54,8 +59,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const simulationApi = {
+  designConfiguration: (signal?: AbortSignal) =>
+    request<DesignConfiguration>("/design/config", { signal }),
   health: (signal?: AbortSignal) =>
-    request<{ status: string; simulator_ready: boolean }>("/health", { signal }),
+    request<{ status: string; simulator_ready: boolean }>("/health", {
+      signal,
+    }),
   list: (signal?: AbortSignal) =>
     request<{ runs: SimulationRun[] }>("/runs", { signal }),
   submit: (input: SimulationInput) =>
@@ -65,11 +74,18 @@ export const simulationApi = {
       body: JSON.stringify(input),
     }),
   cancel: (id: string) =>
-    request<SimulationRun>(`/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+    request<SimulationRun>(`/runs/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+    }),
   results: (id: string, signal?: AbortSignal) =>
-    request<SimulationResult>(`/runs/${encodeURIComponent(id)}/results`, { signal }),
+    request<SimulationResult>(`/runs/${encodeURIComponent(id)}/results`, {
+      signal,
+    }),
   logs: (id: string, signal?: AbortSignal) =>
-    request<{ log: string; truncated: boolean }>(`/runs/${encodeURIComponent(id)}/logs`, { signal }),
+    request<{ log: string; truncated: boolean }>(
+      `/runs/${encodeURIComponent(id)}/logs`,
+      { signal },
+    ),
 };
 
 export const statusLabels: Record<RunStatus, string> = {

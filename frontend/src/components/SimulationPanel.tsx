@@ -1,4 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+
+import { ChallengeDesignForm } from "@/components/ChallengeDesignForm";
+import type { ChallengeDesign } from "@/lib/challenge-design";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+
 import {
   isActive,
   simulationApi,
@@ -19,15 +22,11 @@ import {
   type SimulationRun,
 } from "@/lib/simulation-api";
 
-const examples = ["2015DIR", "2015IND", "2015CPC", "2015PRE"];
-
 function formatNumber(value: number): string {
   return value.toLocaleString("de-DE", { maximumSignificantDigits: 5 });
 }
 
 export function SimulationPanel() {
-  const [inputSource, setInputSource] = useState("2015DIR");
-  const [inputText, setInputText] = useState("");
   const [ready, setReady] = useState<boolean | null>(null);
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -89,14 +88,11 @@ export function SimulationPanel() {
   const selectedDetails = details?.id === selectedId ? details : null;
   const result = selectedDetails?.result;
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(design: ChallengeDesign) {
     setPending(true);
     setActionError("");
     try {
-      const run = await simulationApi.submit(
-        inputSource === "custom" ? { input_text: inputText } : { example: inputSource },
-      );
+      const run = await simulationApi.submit({ design });
       setRuns((current) => [run, ...current.filter((saved) => saved.id !== run.id)]);
       setSelectedId(run.id);
     } catch (error) {
@@ -138,52 +134,12 @@ export function SimulationPanel() {
             {connectionError}
           </p>
         )}
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="simulation-input-source">Eingabe</Label>
-            <Select value={inputSource} onValueChange={setInputSource}>
-              <SelectTrigger id="simulation-input-source" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {examples.map((example) => (
-                  <SelectItem key={example} value={example}>
-                    Beispiel {example}
-                  </SelectItem>
-                ))}
-                <SelectItem value="custom">Eigene Eingabedatei</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {inputSource === "custom" && (
-            <div className="space-y-2">
-              <Label htmlFor="simulation-input-text">Vollständige Fortran-Namelist (fort.12)</Label>
-              <Textarea
-                id="simulation-input-text"
-                value={inputText}
-                onChange={(event) => setInputText(event.target.value)}
-                rows={8}
-                required
-                className="font-mono"
-                aria-describedby="simulation-input-hint"
-              />
-              <p id="simulation-input-hint" className="text-sm text-muted-foreground">
-                nreduce = 1 setzen. Materialtabellen müssen bereits im Backend verfügbar sein.
-              </p>
-            </div>
-          )}
-          <Button
-            type="submit"
-            disabled={!ready || pending || (inputSource === "custom" && !inputText.trim())}
-          >
-            Simulation starten
-          </Button>
-          {actionError && (
-            <p role="alert" className="text-sm text-destructive">
-              {actionError}
-            </p>
-          )}
-        </form>
+        <ChallengeDesignForm ready={ready === true} pending={pending} onSubmit={submit} />
+        {actionError && (
+          <p role="alert" className="text-sm text-destructive">
+            {actionError}
+          </p>
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="simulation-run">Gespeicherte Läufe</Label>
@@ -194,8 +150,12 @@ export function SimulationPanel() {
             <SelectContent>
               {runs.map((run) => (
                 <SelectItem key={run.id} value={run.id}>
-                  {run.source === "custom" ? "Eigene Eingabe" : run.source} ·{" "}
-                  {new Date(run.created_at).toLocaleString("de-DE")} · {run.id.slice(0, 8)}
+                  {run.source === "challenge"
+                    ? "Challenge-Design"
+                    : run.source === "custom"
+                      ? "Eigene Eingabe"
+                      : run.source}{" "}
+                  · {new Date(run.created_at).toLocaleString("de-DE")} · {run.id.slice(0, 8)}
                 </SelectItem>
               ))}
             </SelectContent>

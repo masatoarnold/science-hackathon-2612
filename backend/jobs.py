@@ -3,14 +3,13 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event, RLock
 from uuid import uuid4
 
 from .results import summarize
 from .simulator import parameter, prepare_input, run_simulator
-
 
 ACTIVE = {"queued", "running", "processing", "cancelling"}
 
@@ -34,7 +33,9 @@ class Jobs:
         # Pending jobs from a previous process cannot still be owned by this one.
         for job in self.list():
             if job["status"] in ACTIVE:
-                self._update(job["id"], status="failed", error="Backend wurde neu gestartet.")
+                self._update(
+                    job["id"], status="failed", error="Backend wurde neu gestartet."
+                )
 
     def folder(self, run_id: str) -> Path:
         if len(run_id) != 32 or any(c not in "0123456789abcdef" for c in run_id):
@@ -55,13 +56,15 @@ class Jobs:
     def _update(self, run_id: str, **changes) -> dict:
         with self.lock:
             job = self.get(run_id)
-            job.update(changes, updated_at=datetime.now(timezone.utc).isoformat())
+            job.update(changes, updated_at=datetime.now(UTC).isoformat())
             write_json(self.folder(run_id) / "job.json", job)
             return job
 
     def submit(self, payload: dict) -> dict:
         if not self.executable.is_file() or not (self.installation / "tables").is_dir():
-            raise RuntimeError("MULTI_IFE_DIR benötigt multi-ife und tables/; siehe GETTING_STARTED.md.")
+            raise RuntimeError(
+                "MULTI_IFE_DIR benötigt multi-ife und tables/; siehe GETTING_STARTED.md."
+            )
         text, source = prepare_input(payload, self.installation)
         # Check the fields needed for postprocessing before accepting a run.
         parameter(text, "igeo")
@@ -72,11 +75,19 @@ class Jobs:
             folder = self.runs / run_id
             folder.mkdir()
             (folder / "fort.12").write_text(text)
-            (folder / "tables").symlink_to(self.installation / "tables", target_is_directory=True)
+            if source == "challenge":
+                write_json(folder / "design.json", payload["design"])
+            (folder / "tables").symlink_to(
+                self.installation / "tables", target_is_directory=True
+            )
             job = {
-                "id": run_id, "status": "queued", "source": source,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-                "error": None, "summary": None, "challenge_validated": False,
+                "id": run_id,
+                "status": "queued",
+                "source": source,
+                "created_at": datetime.now(UTC).isoformat(),
+                "error": None,
+                "summary": None,
+                "challenge_validated": False,
             }
             write_json(folder / "job.json", job)
             event = Event()
@@ -95,12 +106,20 @@ class Jobs:
                 raise InterruptedError("Lauf abgebrochen.")
             self._update(run_id, status="processing")
             text = (folder / "fort.12").read_text()
-            result = summarize(folder / "fort.10", parameter(text, "nfuel"), parameter(text, "igeo") == 3)
+            result = summarize(
+                folder / "fort.10",
+                parameter(text, "nfuel"),
+                parameter(text, "igeo") == 3,
+            )
             write_json(folder / "results.json", result)
             with self.lock:
                 if event.is_set():
                     raise InterruptedError("Lauf abgebrochen.")
-                self._update(run_id, status="completed", summary={k: v for k, v in result.items() if k != "history"})
+                self._update(
+                    run_id,
+                    status="completed",
+                    summary={k: v for k, v in result.items() if k != "history"},
+                )
         except InterruptedError as error:
             self._update(run_id, status="cancelled", error=str(error))
         except Exception as error:
@@ -116,7 +135,10 @@ class Jobs:
             event = self.events.get(run_id)
             if event and job["status"] in ACTIVE:
                 event.set()
-                return self._update(run_id, status="cancelled" if job["status"] == "queued" else "cancelling")
+                return self._update(
+                    run_id,
+                    status="cancelled" if job["status"] == "queued" else "cancelling",
+                )
             return job
 
     def close(self) -> None:
