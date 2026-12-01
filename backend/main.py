@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 
 from .jobs import Jobs
@@ -102,8 +102,28 @@ def create_app(jobs: Jobs, *, allow_execution: bool = False) -> Starlette:
     def design(request: Request) -> JSONResponse:
         return JSONResponse(service.get_design(request.path_params["run_id"]))
 
+    def scoring(request: Request) -> JSONResponse:
+        return JSONResponse(service.submit_scoring(request.path_params["run_id"]), status_code=202)
+
+    def attachment(filename: str) -> dict[str, str]:
+        return {
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        }
+
+    def submission(request: Request) -> Response:
+        filename, media_type, content = service.get_submission(request.path_params["run_id"])
+        return Response(content, media_type=media_type, headers=attachment(filename))
+
     def results(request: Request) -> JSONResponse:
-        return JSONResponse(service.get_results(request.path_params["run_id"]))
+        run_id = request.path_params["run_id"]
+        result = service.get_results(run_id)
+        if request.query_params.get("download") == "1":
+            return JSONResponse(
+                {**result, "run_id": run_id, "scoring_of": service.get(run_id).get("scoring_of")},
+                headers=attachment(f"multi-ife-results-{run_id[:8]}.json"),
+            )
+        return JSONResponse(result)
 
     def logs(request: Request) -> JSONResponse:
         return JSONResponse(service.get_logs(request.path_params["run_id"]))
@@ -119,6 +139,8 @@ def create_app(jobs: Jobs, *, allow_execution: bool = False) -> Starlette:
             Route("/runs", runs, methods=["GET", "POST"]),
             Route("/runs/{run_id}", run),
             Route("/runs/{run_id}/design", design),
+            Route("/runs/{run_id}/submission", submission),
+            Route("/runs/{run_id}/scoring", scoring, methods=["POST"]),
             Route("/runs/{run_id}/results", results),
             Route("/runs/{run_id}/logs", logs),
             Route("/runs/{run_id}/cancel", cancel, methods=["POST"]),
@@ -131,6 +153,7 @@ def create_app(jobs: Jobs, *, allow_execution: bool = False) -> Starlette:
                 allow_origins=FRONTEND_ORIGINS,
                 allow_methods=["GET", "POST", "OPTIONS"],
                 allow_headers=["Content-Type"],
+                expose_headers=["Content-Disposition"],
             )
         ],
         exception_handlers={

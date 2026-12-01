@@ -309,6 +309,23 @@ export function SimulationPanel() {
     }
   }
 
+  async function startScoring(id: string) {
+    if (pending) return;
+    setPending(true);
+    setActionError("");
+    setSubmissionStatus("");
+    try {
+      const run = await simulationApi.startScoring(id);
+      rememberRun(run);
+      selectRun(run.id);
+      setSubmissionStatus("Lokaler Scoring-Lauf eingereiht.");
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Scoring-Lauf konnte nicht gestartet werden.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function cancel(id: string) {
     setPending(true);
     setActionError("");
@@ -557,8 +574,10 @@ export function SimulationPanel() {
               design={designs[selected.id]}
               designError={designErrors[selected.id]}
               pending={pending}
+              ready={ready === true}
               headingRef={detailsHeadingRef}
               onUseParameters={() => useParameters(selected)}
+              onStartScoring={() => void startScoring(selected.id)}
               onCancel={(id) => void cancel(id)}
               onClose={() => {
                 setDetailsOpen(false);

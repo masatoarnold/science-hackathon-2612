@@ -11,6 +11,7 @@ import {
   type SimulationResult,
   type SimulationRun,
 } from "@/lib/simulation-api";
+import { RunExports } from "./RunExports";
 
 function formatNumber(value: number): string {
   return value.toLocaleString("de-DE", { maximumSignificantDigits: 5 });
@@ -22,8 +23,10 @@ export function ExperimentDetails({
   design,
   designError,
   pending,
+  ready,
   headingRef,
   onUseParameters,
+  onStartScoring,
   onCancel,
   onClose,
 }: {
@@ -32,8 +35,10 @@ export function ExperimentDetails({
   design?: ChallengeDesign;
   designError?: string;
   pending: boolean;
+  ready: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   onUseParameters: () => void;
+  onStartScoring: () => void;
   onCancel: (id: string) => void;
   onClose: () => void;
 }) {
@@ -110,6 +115,7 @@ export function ExperimentDetails({
         </div>
         <CardDescription>
           <time dateTime={run.created_at}>{new Date(run.created_at).toLocaleString("de-DE")}</time>
+          {run.scoring_of && <span className="ml-2">· Lokaler Scoring-Lauf</span>}
           <span className="mt-1 block break-all font-mono text-xs">{run.id}</span>
         </CardDescription>
       </CardHeader>
@@ -208,6 +214,15 @@ export function ExperimentDetails({
             einschließen.
           </p>
         </section>
+
+        {run.status === "completed" && (
+          <RunExports
+            run={run}
+            result={result}
+            canStartScoring={ready && !pending}
+            onStartScoring={onStartScoring}
+          />
+        )}
 
         <section aria-labelledby="saved-parameters-title" className="space-y-3 border-t pt-4">
           <h3 id="saved-parameters-title" className="text-sm font-semibold">

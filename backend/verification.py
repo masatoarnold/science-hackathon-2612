@@ -6,12 +6,18 @@ import tarfile
 from decimal import Decimal
 from pathlib import Path
 
-from .design import WAVELENGTHS, generate_input
+from .design import (
+    SCORING_ABLATOR_WIDTH_UM,
+    SCORING_FUEL_CELLS,
+    WAVELENGTHS,
+    generate_input,
+)
 
 STOCK_SOURCE_SHA256 = "286b4cff18759e7d593ae1cacb233cab50150ddd65ce7a453a97a40c35732bb9"
 STOCK_ARCHIVE_SHA256 = (
     "8d8faf0672034d2075201b48eaf389153c85941868f2a0be084893406fd53b10"
 )
+STOCK_ARCHIVE = Path(__file__).resolve().parent.parent / "multi_base/archive/MULTI-IFE-2015"
 NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eEdD][+-]?\d+)?"
 
 
@@ -79,13 +85,10 @@ def execution_receipt(executable: Path, input_path: Path) -> dict:
         )
     )
     table_hashes = {name: fingerprint(input_path.parent / name) for name in files}
-    archive = (
-        Path(__file__).resolve().parent.parent / "multi_base/archive/MULTI-IFE-2015"
-    )
     stock_tables = None
-    archive_hash = fingerprint(archive)
+    archive_hash = fingerprint(STOCK_ARCHIVE)
     if archive_hash == STOCK_ARCHIVE_SHA256:
-        with tarfile.open(archive) as packed:
+        with tarfile.open(STOCK_ARCHIVE) as packed:
             members = set(packed.getnames())
             stock_tables = (
                 all(
@@ -347,11 +350,13 @@ def verify_run(
     )
     if canonical:
         layers = design["ablator_layers"]
-        uniform = design["fuel_cells"] == 400 and design["fuel_zoning_ratio"] == 1
+        uniform = (
+            design["fuel_cells"] == SCORING_FUEL_CELLS and design["fuel_zoning_ratio"] == 1
+        )
         # For nonuniform layers, conservatively leave scoring zoning unverified.
         ablator = all(
             layer["zoning_ratio"] == 1
-            and Decimal(str(layer["thickness_um"])) / layer["cells"] <= Decimal("0.15")
+            and Decimal(str(layer["thickness_um"])) / layer["cells"] <= SCORING_ABLATOR_WIDTH_UM
             for layer in layers
         )
         checks.append(

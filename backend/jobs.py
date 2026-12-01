@@ -60,7 +60,13 @@ class Jobs:
             write_json(self.folder(run_id) / "job.json", job)
             return job
 
-    def submit(self, payload: dict) -> dict:
+    def submit(
+        self,
+        payload: dict,
+        *,
+        scoring_of: str | None = None,
+        table_snapshot: dict[str, bytes] | None = None,
+    ) -> dict:
         if not self.executable.is_file() or not (self.installation / "tables").is_dir():
             raise RuntimeError(
                 "MULTI_IFE_DIR benötigt multi-ife und tables/; siehe GETTING_STARTED.md."
@@ -77,9 +83,13 @@ class Jobs:
             (folder / "fort.12").write_text(text)
             if source == "challenge":
                 write_json(folder / "design.json", payload["design"])
-            (folder / "tables").symlink_to(
-                self.installation / "tables", target_is_directory=True
-            )
+            tables = folder / "tables"
+            if table_snapshot is None:
+                tables.symlink_to(self.installation / "tables", target_is_directory=True)
+            else:
+                tables.mkdir()
+                for name, content in table_snapshot.items():
+                    (tables / Path(name).name).write_bytes(content)
             job = {
                 "id": run_id,
                 "status": "queued",
@@ -89,6 +99,8 @@ class Jobs:
                 "summary": None,
                 "challenge_validated": False,
             }
+            if scoring_of is not None:
+                job["scoring_of"] = scoring_of
             write_json(folder / "job.json", job)
             event = Event()
             self.events[run_id] = event
@@ -115,7 +127,7 @@ class Jobs:
                 design=json.loads((folder / "design.json").read_text())
                 if (folder / "design.json").is_file()
                 else None,
-                installation=self.installation,
+                installation=folder,
                 receipt=receipt,
             )
             write_json(folder / "results.json", result)

@@ -72,6 +72,8 @@ NUMERICAL_LIMITS = {
 }
 INTEGER_SETTINGS = {"max_steps", "subcycles", "output_every_steps", "ascii_every_steps"}
 INITIAL_TEMPERATURE_EV = 1.55e-3
+SCORING_FUEL_CELLS = 400
+SCORING_ABLATOR_WIDTH_UM = Decimal("0.15")
 # Local input convenience only; no organizer tolerance has been specified.
 INPUT_ENERGY_REL_TOL = 1e-6
 INPUT_ENERGY_ABS_TOL_MJ = 1e-9

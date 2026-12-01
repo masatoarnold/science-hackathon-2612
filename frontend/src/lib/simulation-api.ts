@@ -42,6 +42,7 @@ export type SimulationRun = {
   created_at: string;
   error: string | null;
   challenge_validated: boolean;
+  scoring_of?: string;
   summary: SimulationResult | null;
 };
 
@@ -50,7 +51,7 @@ export type SimulationInput =
 
 export const API_URL = "http://127.0.0.1:8000";
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function fetchResponse(path: string, options: RequestInit = {}): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -66,11 +67,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       "Backend nicht erreichbar. Bitte den Python-Server auf Port 8000 starten.",
     );
   }
-  const body = await response.json();
   if (!response.ok) {
-    throw new Error(body.error ?? `API-Fehler (${response.status}).`);
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? `API-Fehler (${response.status}).`);
   }
-  return body as T;
+  return response;
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return (await fetchResponse(path, options)).json() as Promise<T>;
 }
 
 export const simulationApi = {
@@ -107,6 +112,15 @@ export const simulationApi = {
     request<SimulationRun>(`/runs/${encodeURIComponent(id)}/cancel`, {
       method: "POST",
     }),
+  startScoring: (id: string) =>
+    request<SimulationRun>(`/runs/${encodeURIComponent(id)}/scoring`, { method: "POST" }),
+  download: async (id: string, kind: "submission" | "results") => {
+    const path = kind === "submission" ? "submission" : "results?download=1";
+    const response = await fetchResponse(`/runs/${encodeURIComponent(id)}/${path}`);
+    const filename = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
+    if (!filename) throw new Error("Das Backend hat keine Datei zum Download geliefert.");
+    return { filename, content: await response.blob() };
+  },
   results: (id: string, signal?: AbortSignal) =>
     request<SimulationResult>(`/runs/${encodeURIComponent(id)}/results`, {
       signal,

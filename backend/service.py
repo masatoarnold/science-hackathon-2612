@@ -1,9 +1,11 @@
 """Shared simulation operations for the REST and MCP interfaces."""
 
 import json
+from hashlib import sha256
 
 from .design import configuration, generate_input
 from .jobs import Jobs
+from .submission import scoring_design, submission_files, submission_tables
 
 
 class RunConflict(ValueError):
@@ -52,6 +54,39 @@ class SimulationService:
             raise RunConflict("Dieser Lauf hat kein strukturiertes Design.")
         path = self.jobs.folder(run_id) / "design.json"
         return {"design": json.loads(path.read_text())}
+
+    def _scoring_input(self, run_id: str) -> tuple[dict, str, dict[str, bytes]]:
+        job = self.jobs.get(run_id)
+        if job["status"] != "completed":
+            raise RunConflict("Eine Abgabe erfordert einen abgeschlossenen Lauf.", job["status"])
+        design = self.get_design(run_id)["design"]
+        folder = self.jobs.folder(run_id)
+        installation = folder if job.get("scoring_of") else self.jobs.installation
+        original = generate_input(design, installation)
+        receipt_path = folder / "execution.json"
+        table_hashes = None
+        if receipt_path.is_file():
+            receipt = json.loads(receipt_path.read_text())
+            if (
+                not receipt["artifacts_unchanged"]
+                or receipt["input_sha256"] != sha256(original.encode("utf-8")).hexdigest()
+            ):
+                raise RunConflict(
+                    "Die gespeicherte Eingabe stimmt nicht mit dem Ausführungsnachweis überein."
+                )
+            table_hashes = receipt["table_sha256"]
+        scored = scoring_design(design)
+        text = generate_input(scored, installation)
+        return scored, text, submission_tables(scored, installation, table_hashes)
+
+    def get_submission(self, run_id: str) -> tuple[str, str, bytes]:
+        design, text, tables = self._scoring_input(run_id)
+        name = f"multi-ife-{design['wavelength_nm']:g}nm-{run_id[:8]}.input"
+        return submission_files(name, text, tables)
+
+    def submit_scoring(self, run_id: str) -> dict:
+        design, _, tables = self._scoring_input(run_id)
+        return self.jobs.submit({"design": design}, scoring_of=run_id, table_snapshot=tables)
 
     def get_results(self, run_id: str) -> dict:
         job = self.jobs.get(run_id)
