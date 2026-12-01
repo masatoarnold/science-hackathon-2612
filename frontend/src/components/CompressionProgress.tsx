@@ -1,8 +1,15 @@
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { ChallengeDesign } from "@/lib/challenge-design";
-import { buildCompressionProgress } from "@/lib/experiment-progress";
+import { buildCompressionProgress, type CompressionPoint } from "@/lib/experiment-progress";
 import type { SimulationRun } from "@/lib/simulation-api";
 
 const categories = [
@@ -11,12 +18,20 @@ const categories = [
   { wavelength: 1053, energy: "2,0" },
 ];
 
+function verificationLabel(point: CompressionPoint): string {
+  if (point.comparable) return "Pflichtprüfungen bestanden";
+  return point.run.summary?.verification?.status === "failed"
+    ? "Technische Prüfung fehlgeschlagen"
+    : "Technische Prüfung unvollständig oder fehlt";
+}
+
 export function CompressionProgress({
   runs,
   designs,
   wavelength,
   selectedId,
   loading,
+  compactControls = false,
   onWavelengthChange,
   onSelect,
 }: {
@@ -25,6 +40,7 @@ export function CompressionProgress({
   wavelength: number;
   selectedId: string | null;
   loading: boolean;
+  compactControls?: boolean;
   onWavelengthChange: (wavelength: number) => void;
   onSelect: (id: string) => void;
 }) {
@@ -50,7 +66,10 @@ export function CompressionProgress({
   const ticks = [...new Set([firstNumber, Math.round((firstNumber + lastNumber) / 2), lastNumber])];
 
   return (
-    <section aria-labelledby={titleId} className="space-y-4 border-b pb-5">
+    <section
+      aria-labelledby={titleId}
+      className={compactControls ? "space-y-4" : "space-y-4 border-b pb-5"}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 id={titleId} className="text-sm font-semibold">
@@ -60,23 +79,43 @@ export function CompressionProgress({
         </div>
         <p className="text-right text-lg font-semibold tabular-nums">
           {best === undefined ? "—" : best.toLocaleString("de-DE", { maximumSignificantDigits: 5 })}
-          <span className="ml-1 text-xs font-normal text-muted-foreground">g/cm² · Bestwert</span>
+          <span className="ml-1 text-xs font-normal text-muted-foreground">
+            g/cm² · vorläufiger Bestwert
+          </span>
         </p>
       </div>
-      <div role="group" aria-label="Wellenlängenkategorie" className="flex flex-wrap gap-2">
-        {categories.map((category) => (
-          <Button
-            key={category.wavelength}
-            type="button"
-            size="sm"
-            variant={wavelength === category.wavelength ? "secondary" : "ghost"}
-            aria-pressed={wavelength === category.wavelength}
-            onClick={() => onWavelengthChange(category.wavelength)}
-          >
-            {category.wavelength} nm · {category.energy} MJ
-          </Button>
-        ))}
-      </div>
+      {compactControls ? (
+        <Select
+          value={String(wavelength)}
+          onValueChange={(value) => onWavelengthChange(Number(value))}
+        >
+          <SelectTrigger aria-label="Wellenlängenkategorie" className="w-full sm:w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((category) => (
+              <SelectItem key={category.wavelength} value={String(category.wavelength)}>
+                {category.wavelength} nm · {category.energy} MJ
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <div role="group" aria-label="Wellenlängenkategorie" className="flex flex-wrap gap-2">
+          {categories.map((category) => (
+            <Button
+              key={category.wavelength}
+              type="button"
+              size="sm"
+              variant={wavelength === category.wavelength ? "secondary" : "ghost"}
+              aria-pressed={wavelength === category.wavelength}
+              onClick={() => onWavelengthChange(category.wavelength)}
+            >
+              {category.wavelength} nm · {category.energy} MJ
+            </Button>
+          ))}
+        </div>
+      )}
       {points.length ? (
         <>
           <svg
@@ -87,9 +126,9 @@ export function CompressionProgress({
             className="w-full overflow-visible text-muted-foreground"
           >
             <desc id={descriptionId}>
-              Maximales ρ̄R je abgeschlossenem Lauf bei {wavelength} nm. Die durchgezogene
-              Treppenlinie zeigt den bisherigen Bestwert. Punkte auswählen, um Laufdetails zu
-              öffnen.
+              Maximales vorläufiges ρ̄R je abgeschlossenem Lauf bei {wavelength} nm. Die Treppenlinie
+              zeigt den bisherigen vorläufigen Bestwert aller angezeigten Läufe unabhängig vom
+              Prüfstatus. Punkte auswählen, um Laufdetails zu öffnen.
             </desc>
             <text x="82" y="19" fill="currentColor" fontSize="12">
               ρ̄R (g/cm²) ↑
@@ -143,7 +182,7 @@ export function CompressionProgress({
                 key={point.run.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`Lauf ${point.number}: ${point.value.toLocaleString("de-DE")} g/cm². Details öffnen.`}
+                aria-label={`Lauf ${point.number}: vorläufig ${point.value.toLocaleString("de-DE")} g/cm². ${verificationLabel(point)}. Details öffnen.`}
                 aria-pressed={selectedId === point.run.id}
                 onClick={() => onSelect(point.run.id)}
                 onKeyDown={(event) => {
@@ -154,7 +193,7 @@ export function CompressionProgress({
                 }}
                 className="group/point cursor-pointer outline-none"
               >
-                <title>{`Lauf ${point.number}: ${point.value.toLocaleString("de-DE")} g/cm²`}</title>
+                <title>{`Lauf ${point.number}: vorläufig ${point.value.toLocaleString("de-DE")} g/cm² · ${verificationLabel(point)}`}</title>
                 <circle
                   cx={x(point.number)}
                   cy={y(point.value)}
@@ -182,7 +221,7 @@ export function CompressionProgress({
             </span>
             <span className="flex items-center gap-2">
               <span className="w-5 border-t-2 border-primary" />
-              Bisheriger Bestwert
+              Vorläufiger Bestwert
             </span>
           </div>
           <details className="text-xs">
@@ -192,13 +231,14 @@ export function CompressionProgress({
             <div className="mt-2 max-h-48 overflow-auto">
               <table className="w-full text-left tabular-nums">
                 <caption className="sr-only">
-                  DT-Kompression bei {wavelength} nm nach Laufnummer
+                  Vorläufige DT-Kompression bei {wavelength} nm nach Laufnummer
                 </caption>
                 <thead>
                   <tr>
                     <th scope="col">Lauf</th>
                     <th scope="col">ρ̄R (g/cm²)</th>
-                    <th scope="col">Bestwert (g/cm²)</th>
+                    <th scope="col">Vorläufiger Bestwert (g/cm²)</th>
+                    <th scope="col">Technische Prüfung</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -218,6 +258,7 @@ export function CompressionProgress({
                         {point.value.toLocaleString("de-DE", { maximumSignificantDigits: 5 })}
                       </td>
                       <td>{point.best.toLocaleString("de-DE", { maximumSignificantDigits: 5 })}</td>
+                      <td>{verificationLabel(point)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -232,12 +273,12 @@ export function CompressionProgress({
         >
           {loading
             ? "Läufe und Wellenlängenzuordnung werden geladen …"
-            : `Noch keine auswertbaren Läufe bei ${wavelength} nm. Nach Abschluss erscheint hier die DT-Kompression.`}
+            : `Noch keine abgeschlossenen Läufe mit DT-Auswertung bei ${wavelength} nm.`}
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Lokale Ergebnisse, keine offiziellen Scoring-Werte. Nur abgeschlossene Läufe mit
-        DT-Auswertung und bekannter Wellenlänge; ein neuer Lauf kann schlechter abschneiden.
+        Vorläufige lokale Werte, kein offizieller Score. Die Bestwertlinie umfasst alle angezeigten
+        Läufe unabhängig vom Prüfstatus.
       </p>
     </section>
   );

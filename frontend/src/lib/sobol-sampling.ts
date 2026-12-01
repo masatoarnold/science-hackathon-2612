@@ -293,14 +293,27 @@ export function samplingParameters(
       ),
     );
   });
-  return parameters.map((parameter) =>
-    parameter.kind === "choices" && parameter.options.length < 2
+  return parameters.map((parameter) => {
+    if (
+      parameter.id === "fuel_cells" ||
+      parameter.id === "fuel_zoning_ratio" ||
+      parameter.id.startsWith("ablator_cells_") ||
+      parameter.id.startsWith("ablator_zoning_") ||
+      parameter.id.startsWith("numerics_")
+    ) {
+      return {
+        ...parameter,
+        disabledReason:
+          "Numerische Einstellung: bei Sobol fixiert; im Formular manuell änderbar.",
+      };
+    }
+    return parameter.kind === "choices" && parameter.options.length < 2
       ? {
           ...parameter,
           disabledReason: "Weniger als zwei verfügbare Optionen.",
         }
-      : parameter,
-  );
+      : parameter;
+  });
 }
 
 export function defaultSamplingRange(
@@ -332,7 +345,7 @@ export function sobolPreset(
   const parameters = samplingParameters(design, configuration);
   // A pulse-independent preset remains valid without modifying fixed laser powers.
   return Object.fromEntries(
-    ["fuel_radius_um", "ablator_thickness_0", "fuel_cells"]
+    ["fuel_radius_um", "ablator_thickness_0"]
       .map((id) => parameters.find((parameter) => parameter.id === id))
       .filter(
         (parameter): parameter is SamplingParameter =>

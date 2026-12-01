@@ -62,7 +62,8 @@ export function SobolSamplingControls({
           Laufplanung
         </h3>
         <p className="text-xs text-muted-foreground">
-          Designparameter einzeln fixieren oder gemeinsam mit Sobol variieren.
+          Physikalische Designparameter einzeln fixieren oder gemeinsam mit Sobol variieren.
+          Numerische Einstellungen bleiben unverändert.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -101,7 +102,10 @@ export function SobolSamplingControls({
           <p className="text-xs text-muted-foreground">
             Fixiert = exakter Formularwert, solange der Eintrag im Design enthalten ist. Dynamisch =
             Sobol-Werte im Bereich oder aus der gewählten Auswahl. Zahlenbereiche starten mit ±20 %
-            innerhalb der Vorgaben; ganzzahlige Werte werden diskret abgetastet.
+            innerhalb der Vorgaben; ganzzahlige Werte werden diskret abgetastet. Zellzahlen,
+            Zonierung, Zeitschritte, maximale Schrittzahl, Unterzyklen und Ausgabeeinstellungen
+            bleiben auf ihren Formularwerten. Sie sind dort weiterhin manuell änderbar, aber nicht
+            Teil der physikalischen Optimierung.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -128,7 +132,7 @@ export function SobolSamplingControls({
                 )
               }
             >
-              Alle freien Parameter dynamisch
+              Alle freien physikalischen Parameter dynamisch
             </Button>
             <Button
               type="button"
@@ -140,7 +144,7 @@ export function SobolSamplingControls({
                 onCountChange(16);
               }}
             >
-              Geometrie-/Gittervoreinstellung · 16 Läufe
+              Geometrievoreinstellung · 16 Läufe
             </Button>
           </div>
           <div className="space-y-3">
@@ -200,7 +204,7 @@ export function SobolSamplingControls({
                                     aria-label={`${parameter.label}: ${bound === "min" ? "Minimum" : "Maximum"}`}
                                     type="number"
                                     required
-                                    disabled={pending}
+                                    disabled={pending || !!parameter.disabledReason}
                                     step={parameter.integer ? 1 : "any"}
                                     min={parameter.min}
                                     max={parameter.max}
@@ -309,18 +313,18 @@ export function SobolSamplingControls({
             Stichproben verhindern weitere Starts; bereits gestartete Läufe bleiben erhalten.
           </p>
           <p className="text-xs text-muted-foreground">
-            Adaptive Lauffolge: Vor jedem Lauf werden numerische Bereiche bei gleichbleibender
-            Breite um den bisherigen kompatiblen Bestwert (vorläufiges ρ̄R) verschoben, begrenzt
-            durch Eingabevorgaben. Kompatibel sind abgeschlossene Läufe mit gleicher Wellenlänge,
-            Materialfolge und fixierten Werten; fehlgeschlagene Verifikationen zählen nicht. Ohne
-            passende Ergebnisse gelten die Formularbereiche. Auswahl- und Reihenfolgeoptionen
-            bleiben erhalten. Fixierte Werte bleiben aus dem Formular erhalten. Der nächste Lauf
-            startet erst nach Abschluss des vorherigen; das Browserfenster muss geöffnet bleiben.
-            Sobol-Punkte sind reproduzierbar, die adaptive Folge hängt von den verfügbaren
-            Ergebnissen ab. Keine Sensitivitätsanalyse; wenige Läufe decken große Parameterräume nur
-            grob ab. Diskrete Auswahl und entfallene Einträge können gleiche Designs erzeugen. Nach
-            Änderungen an Anzahl oder Reihenfolge der Formularschichten beziehungsweise
-            Pulspunktzahl Parameter neu wählen.
+            Adaptive Lauffolge: Vor jedem Lauf werden Zahlenbereiche physikalischer Parameter bei
+            gleichbleibender Breite um den bisherigen kompatiblen Bestwert (vorläufiges ρ̄R)
+            verschoben, begrenzt durch Eingabevorgaben. Kompatibel sind abgeschlossene Läufe mit
+            gleicher Wellenlänge, Materialfolge und fixierten Werten; fehlgeschlagene Verifikationen
+            zählen nicht. Ohne passende Ergebnisse gelten die Formularbereiche. Auswahl- und
+            Reihenfolgeoptionen bleiben erhalten. Fixierte Werte bleiben aus dem Formular erhalten.
+            Der nächste Lauf startet erst nach Abschluss des vorherigen; das Browserfenster muss
+            geöffnet bleiben. Sobol-Punkte sind reproduzierbar, die adaptive Folge hängt von den
+            verfügbaren Ergebnissen ab. Keine Sensitivitätsanalyse; wenige Läufe decken große
+            Parameterräume nur grob ab. Diskrete Auswahl und entfallene Einträge können gleiche
+            Designs erzeugen. Nach Änderungen an Anzahl oder Reihenfolge der Formularschichten
+            beziehungsweise Pulspunktzahl Parameter neu wählen.
           </p>
         </>
       )}

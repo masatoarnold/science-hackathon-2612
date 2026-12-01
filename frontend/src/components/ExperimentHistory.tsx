@@ -13,6 +13,7 @@ export function ExperimentHistory({
   loading,
   selectedId,
   detailsOpen = false,
+  scrollable = true,
   onSelect,
   onNew,
   onCollapse,
@@ -22,6 +23,7 @@ export function ExperimentHistory({
   loading: boolean;
   selectedId?: string | null;
   detailsOpen?: boolean;
+  scrollable?: boolean;
   onSelect: (id: string) => void;
   onNew?: () => void;
   onCollapse?: () => void;
@@ -62,12 +64,14 @@ export function ExperimentHistory({
         <CardDescription>Lauf auswählen, um Ergebnisse und Parameter zu öffnen.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="xl:max-h-[calc(100dvh-23rem)] xl:overflow-y-auto">
+        <div
+          className={scrollable ? "xl:max-h-[calc(100dvh-23rem)] xl:overflow-y-auto" : undefined}
+        >
           {history.length === 0 ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">
               {loading
                 ? "Läufe werden geladen …"
-                : "Noch keine Läufe. Links Parameter festlegen und die erste Simulation starten."}
+                : "Noch keine Läufe. Parameter festlegen und die erste Simulation starten."}
             </p>
           ) : (
             <ol reversed className="space-y-2" aria-label="Simulationsläufe, angeheftete zuerst">

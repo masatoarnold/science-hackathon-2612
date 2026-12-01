@@ -3,13 +3,20 @@ import { ChevronDown, PanelLeft, PanelRight } from "lucide-react";
 
 import { ChallengeDesignForm } from "@/components/ChallengeDesignForm";
 import { CompressionProgress } from "@/components/CompressionProgress";
+import { DashboardOverview } from "@/components/DashboardOverview";
 import { ExperimentDetails } from "@/components/ExperimentDetails";
 import { ExperimentHistory } from "@/components/ExperimentHistory";
+import { WorkspacePane } from "@/components/WorkspacePane";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ChallengeDesign, DesignConfiguration } from "@/lib/challenge-design";
-import { isActive, simulationApi, type SimulationRun } from "@/lib/simulation-api";
+import {
+  hasComparableCompression,
+  isActive,
+  simulationApi,
+  type SimulationRun,
+} from "@/lib/simulation-api";
 import {
   recenterSamplingRanges,
   sampleDesigns,
@@ -18,7 +25,7 @@ import {
 } from "@/lib/sobol-sampling";
 import { refinementDesignKey } from "../lib/local-refinement";
 
-export function SimulationPanel() {
+export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) {
   const [ready, setReady] = useState<boolean | null>(null);
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,8 +38,8 @@ export function SimulationPanel() {
   const [pending, setPending] = useState(false);
   const [optimizationActive, setOptimizationActive] = useState(false);
   const submissionController = useRef<AbortController | null>(null);
-  const [parametersOpen, setParametersOpen] = useState(true);
-  const [historyOpen, setHistoryOpen] = useState(true);
+  const [parametersOpen, setParametersOpen] = useState(!dashboard);
+  const [historyOpen, setHistoryOpen] = useState(!dashboard);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [wavelength, setWavelength] = useState(351);
@@ -63,12 +70,20 @@ export function SimulationPanel() {
     .map((run) => run.id)
     .join(",");
   const priorDesignIds = chronologicalRuns
-    .filter((run) => run.source === "challenge" && (run.status === "completed" || isActive(run.status)))
+    .filter(
+      (run) => run.source === "challenge" && (run.status === "completed" || isActive(run.status)),
+    )
     .map((run) => run.id)
     .join(",");
-  const existingRefinementDesigns = useMemo(() => new Set(
-    priorDesignIds.split(",").flatMap((id) => designs[id] ? [refinementDesignKey(designs[id])] : []),
-  ), [designs, priorDesignIds]);
+  const existingRefinementDesigns = useMemo(
+    () =>
+      new Set(
+        priorDesignIds
+          .split(",")
+          .flatMap((id) => (designs[id] ? [refinementDesignKey(designs[id])] : [])),
+      ),
+    [designs, priorDesignIds],
+  );
   const selected = runs.find((run) => run.id === selectedId);
   const showDetails = detailsOpen && !!selected;
 
@@ -77,27 +92,32 @@ export function SimulationPanel() {
   useEffect(() => {
     const controller = new AbortController();
     setConfigurationError("");
-    simulationApi.designConfiguration(controller.signal)
+    simulationApi
+      .designConfiguration(controller.signal)
       .then((loaded) => {
         if (!controller.signal.aborted) setConfiguration(loaded);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setConfigurationError(error instanceof Error ? error.message : "Design-Konfiguration konnte nicht geladen werden.");
+          setConfigurationError(
+            error instanceof Error
+              ? error.message
+              : "Design-Konfiguration konnte nicht geladen werden.",
+          );
         }
       });
     return () => controller.abort();
   }, [configurationRetry]);
 
   useEffect(() => {
-    if (!optimizationActive) return;
+    if (!optimizationActive && !draftIsDirty) return;
     function warnBeforeLeaving(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", warnBeforeLeaving);
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [optimizationActive]);
+  }, [optimizationActive, draftIsDirty]);
 
   useEffect(() => {
     if (showDetails) detailsHeadingRef.current?.focus();
@@ -221,7 +241,7 @@ export function SimulationPanel() {
         return (
           run.source === "challenge" &&
           run.status === "completed" &&
-          run.summary?.verification?.status !== "failed" &&
+          hasComparableCompression(run.summary) &&
           value !== undefined &&
           Number.isFinite(value) &&
           value >= 0
@@ -353,14 +373,18 @@ export function SimulationPanel() {
       const { runs: latest } = await simulationApi.list(controller.signal);
       const available = Math.max(0, 32 - latest.filter((run) => isActive(run.status)).length);
       if (planned.length > available) {
-        throw new Error(`Nur ${available} freie Plätze in der Warteschlange. Weniger Parameter wählen oder aktive Läufe abwarten.`);
+        throw new Error(
+          `Nur ${available} freie Plätze in der Warteschlange. Weniger Parameter wählen oder aktive Läufe abwarten.`,
+        );
       }
       for (const [index, design] of planned.entries()) {
         setSubmissionStatus(`Verfeinerung · Eingabeprüfung ${index + 1}/${planned.length} …`);
         try {
           await simulationApi.validateDesign(design, controller.signal);
         } catch (error) {
-          throw new Error(`Punkt ${index + 1}: ${error instanceof Error ? error.message : "Eingabeprüfung fehlgeschlagen."}`);
+          throw new Error(
+            `Punkt ${index + 1}: ${error instanceof Error ? error.message : "Eingabeprüfung fehlgeschlagen."}`,
+          );
         }
       }
       for (const design of planned) {
@@ -370,12 +394,18 @@ export function SimulationPanel() {
         await queueDesign(design);
         submitted++;
       }
-      setSubmissionStatus(`Verfeinerung · ${submitted} ${submitted === 1 ? "Lauf" : "Läufe"} eingereiht.`);
+      setSubmissionStatus(
+        `Verfeinerung · ${submitted} ${submitted === 1 ? "Lauf" : "Läufe"} eingereiht.`,
+      );
     } catch (error) {
       if (controller.signal.aborted) return;
       const message = error instanceof Error ? error.message : "Start fehlgeschlagen.";
       setSubmissionStatus("");
-      setActionError(posting ? `${submitted}/${planned.length} Läufe bestätigt. ${message} Vor einem erneuten Start den Laufverlauf prüfen.` : message);
+      setActionError(
+        posting
+          ? `${submitted}/${planned.length} Läufe bestätigt. ${message} Vor einem erneuten Start den Laufverlauf prüfen.`
+          : message,
+      );
     } finally {
       submissionController.current = null;
       setPending(false);
@@ -393,7 +423,9 @@ export function SimulationPanel() {
       selectRun(run.id);
       setSubmissionStatus("Lokaler Scoring-Lauf eingereiht.");
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Scoring-Lauf konnte nicht gestartet werden.");
+      setActionError(
+        error instanceof Error ? error.message : "Scoring-Lauf konnte nicht gestartet werden.",
+      );
     } finally {
       setPending(false);
     }
@@ -415,8 +447,8 @@ export function SimulationPanel() {
 
   const columns = [
     parametersOpen && "minmax(360px, 1.2fr)",
-    historyOpen && "minmax(240px, 0.65fr)",
     showDetails && "minmax(360px, 1.15fr)",
+    "minmax(320px, 0.9fr)",
   ]
     .filter(Boolean)
     .join(" ");
@@ -427,17 +459,70 @@ export function SimulationPanel() {
     (run) => run.source === "challenge" && !designs[run.id] && !designErrors[run.id],
   );
   const activeCount = runs.filter((run) => isActive(run.status)).length;
+  const detailsPane = (
+    <WorkspacePane
+      dashboard={dashboard}
+      id="details-pane"
+      labelledBy="run-details-title"
+      title="Laufdetails"
+      description={
+        selected
+          ? `Lauf ${chronologicalRuns.findIndex((run) => run.id === selected.id) + 1} · Ergebnisse, Parameterübernahme, Abbruch und Protokoll.`
+          : "Zuerst einen Lauf im Graphen oder Laufverlauf auswählen."
+      }
+      open={showDetails}
+      disabled={!selected}
+      onToggle={() => setDetailsOpen((open) => !open)}
+      toggleRef={detailsToggleRef}
+    >
+      {selected && showDetails && (
+        <ExperimentDetails
+          key={selected.id}
+          run={selected}
+          number={chronologicalRuns.findIndex((run) => run.id === selected.id) + 1}
+          design={designs[selected.id]}
+          designError={designErrors[selected.id]}
+          configuration={configuration}
+          existingRefinementDesigns={existingRefinementDesigns}
+          pending={pending}
+          ready={ready === true}
+          headingRef={detailsHeadingRef}
+          onUseParameters={() => useParameters(selected)}
+          onStartScoring={() => void startScoring(selected.id)}
+          onRefine={(planned) => void queueRefinement(planned)}
+          onCancel={(id) => void cancel(id)}
+          onClose={
+            dashboard
+              ? undefined
+              : () => {
+                  setDetailsOpen(false);
+                  detailsToggleRef.current?.focus();
+                }
+          }
+        />
+      )}
+    </WorkspacePane>
+  );
 
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">DT-Kompression</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {dashboard ? "DT-Kompression · Dashboard" : "DT-Kompression"}
+          </h1>
           <p className="text-sm text-muted-foreground">
             Parameter variieren. Läufe vergleichen. ρ̄R maximieren.
           </p>
         </div>
         <div className="space-y-2 text-sm sm:text-right">
+          <nav aria-label="Ansicht">
+            <Button asChild variant="outline" size="sm">
+              <a href={dashboard ? "/" : "/dashboard"}>
+                {dashboard ? "Zur Arbeitsansicht" : "Zum Dashboard"}
+              </a>
+            </Button>
+          </nav>
           <Badge variant={ready && !connectionError ? "secondary" : "outline"}>
             {loading
               ? "Verbindung wird geprüft …"
@@ -453,42 +538,44 @@ export function SimulationPanel() {
         </div>
       </header>
 
-      <nav aria-label="Arbeitsbereiche" className="flex flex-wrap gap-2">
-        <Button
-          ref={parametersToggleRef}
-          type="button"
-          size="sm"
-          variant={parametersOpen ? "secondary" : "outline"}
-          aria-expanded={parametersOpen}
-          aria-controls="parameters-pane"
-          onClick={() => setParametersOpen((open) => !open)}
-        >
-          <PanelLeft aria-hidden="true" /> Übersicht & Parameter
-        </Button>
-        <Button
-          ref={historyToggleRef}
-          type="button"
-          size="sm"
-          variant={historyOpen ? "secondary" : "outline"}
-          aria-expanded={historyOpen}
-          aria-controls="history-pane"
-          onClick={() => setHistoryOpen((open) => !open)}
-        >
-          <ChevronDown aria-hidden="true" /> Laufverlauf
-        </Button>
-        <Button
-          ref={detailsToggleRef}
-          type="button"
-          size="sm"
-          variant={showDetails ? "secondary" : "outline"}
-          disabled={!selected}
-          aria-expanded={showDetails}
-          aria-controls="details-pane"
-          onClick={() => setDetailsOpen((open) => !open)}
-        >
-          <PanelRight aria-hidden="true" /> Laufdetails
-        </Button>
-      </nav>
+      {!dashboard && (
+        <nav aria-label="Arbeitsbereiche" className="flex flex-wrap gap-2">
+          <Button
+            ref={parametersToggleRef}
+            type="button"
+            size="sm"
+            variant={parametersOpen ? "secondary" : "outline"}
+            aria-expanded={parametersOpen}
+            aria-controls="parameters-pane"
+            onClick={() => setParametersOpen((open) => !open)}
+          >
+            <PanelLeft aria-hidden="true" /> Parameter
+          </Button>
+          <Button
+            ref={historyToggleRef}
+            type="button"
+            size="sm"
+            variant={historyOpen ? "secondary" : "outline"}
+            aria-expanded={historyOpen}
+            aria-controls="history-pane"
+            onClick={() => setHistoryOpen((open) => !open)}
+          >
+            <ChevronDown aria-hidden="true" /> Laufverlauf
+          </Button>
+          <Button
+            ref={detailsToggleRef}
+            type="button"
+            size="sm"
+            variant={showDetails ? "secondary" : "outline"}
+            disabled={!selected}
+            aria-expanded={showDetails}
+            aria-controls="details-pane"
+            onClick={() => setDetailsOpen((open) => !open)}
+          >
+            <PanelRight aria-hidden="true" /> Laufdetails
+          </Button>
+        </nav>
+      )}
 
       {connectionError && (
         <p role="alert" className="text-sm text-destructive">
@@ -539,15 +626,40 @@ export function SimulationPanel() {
         </div>
       )}
 
+      {dashboard && (
+        <DashboardOverview
+          runs={chronologicalRuns}
+          designs={designs}
+          loading={loading}
+          designsLoading={designsLoading}
+          wavelength={wavelength}
+          selectedId={showDetails ? selectedId : null}
+          onWavelengthChange={setWavelength}
+          onSelect={selectRun}
+        />
+      )}
+
       <div
-        className="grid items-start gap-4 xl:grid-cols-(--workspace-columns)"
-        style={{ "--workspace-columns": columns || "1fr" } as CSSProperties}
+        className={
+          dashboard ? "space-y-4" : "grid items-start gap-4 xl:grid-cols-(--workspace-columns)"
+        }
+        style={
+          dashboard ? undefined : ({ "--workspace-columns": columns || "1fr" } as CSSProperties)
+        }
       >
-        <section
+        <WorkspacePane
+          dashboard={dashboard}
           id="parameters-pane"
-          aria-labelledby="parameters-title"
-          hidden={!parametersOpen}
-          className="min-w-0 xl:sticky xl:top-4"
+          labelledBy="parameters-title"
+          title="Parameter & Sobol"
+          description={
+            draftIsDirty
+              ? "Ungestartete Änderungen · Entwurf bleibt beim Einklappen erhalten."
+              : "Einzellauf oder adaptive Sobol-Lauffolge vorbereiten und starten."
+          }
+          open={parametersOpen}
+          onToggle={() => setParametersOpen((open) => !open)}
+          toggleRef={parametersToggleRef}
         >
           <Card className="gap-4">
             <CardHeader>
@@ -559,39 +671,38 @@ export function SimulationPanel() {
                     id="parameters-title"
                     className="outline-none"
                   >
-                    Übersicht & Parameter
+                    {dashboard ? "Nächsten Lauf vorbereiten" : "Parameter"}
                   </h2>
                 </CardTitle>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Übersicht und Parameter einklappen"
-                  onClick={() => {
-                    setParametersOpen(false);
-                    parametersToggleRef.current?.focus();
-                  }}
-                >
-                  <PanelLeft aria-hidden="true" />
-                </Button>
+                {!dashboard && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Parameter einklappen"
+                    onClick={() => {
+                      setParametersOpen(false);
+                      parametersToggleRef.current?.focus();
+                    }}
+                  >
+                    <PanelLeft aria-hidden="true" />
+                  </Button>
+                )}
               </div>
               <CardDescription>
                 Feste Vorgaben: höchstens 330 TW · Pulsfenster 0–15 ns.
               </CardDescription>
             </CardHeader>
             {/* Contain absolutely positioned form controls within the scrolling panel. */}
-            <CardContent className="relative space-y-5 xl:max-h-[calc(100dvh-19rem)] xl:overflow-y-auto">
-              <CompressionProgress
-                runs={chronologicalRuns}
-                designs={designs}
-                wavelength={wavelength}
-                selectedId={showDetails ? selectedId : null}
-                loading={loading || designsLoading}
-                onWavelengthChange={setWavelength}
-                onSelect={selectRun}
-              />
+            <CardContent
+              className={
+                dashboard
+                  ? "relative space-y-5"
+                  : "relative space-y-5 xl:max-h-[calc(100dvh-19rem)] xl:overflow-y-auto"
+              }
+            >
               <div className="space-y-1">
-                <h3 className="text-sm font-semibold">Nächsten Lauf vorbereiten</h3>
+                {!dashboard && <h3 className="text-sm font-semibold">Nächsten Lauf vorbereiten</h3>}
                 <p className="text-xs text-muted-foreground">
                   {draftSource
                     ? `Vorlage: Lauf ${sourceNumber || draftSource.runId.slice(0, 8)}.`
@@ -613,64 +724,65 @@ export function SimulationPanel() {
               />
             </CardContent>
           </Card>
-        </section>
+        </WorkspacePane>
 
-        <section
-          id="history-pane"
-          aria-labelledby="experiment-history-title"
-          hidden={!historyOpen}
-          className="min-w-0 xl:sticky xl:top-4"
-        >
-          <ExperimentHistory
-            runs={chronologicalRuns}
-            designs={designs}
-            loading={loading}
-            selectedId={selectedId}
-            detailsOpen={showDetails}
-            onSelect={selectRun}
-            onNew={prepareRun}
-            onCollapse={() => {
-              setHistoryOpen(false);
-              historyToggleRef.current?.focus();
-            }}
-          />
-        </section>
+        {!dashboard && detailsPane}
 
-        <section
-          id="details-pane"
-          aria-labelledby="run-details-title"
-          hidden={!showDetails}
-          className="min-w-0 xl:sticky xl:top-4"
+        <div
+          className={
+            dashboard
+              ? undefined
+              : "flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:w-full xl:max-w-2xl xl:justify-self-end xl:[&>section]:static xl:[&>section]:min-h-0 xl:[&>section]:overflow-y-auto"
+          }
         >
-          {selected && showDetails && (
-            <ExperimentDetails
-              key={selected.id}
-              run={selected}
-              number={chronologicalRuns.findIndex((run) => run.id === selected.id) + 1}
-              design={designs[selected.id]}
-              designError={designErrors[selected.id]}
-              configuration={configuration}
-              existingRefinementDesigns={existingRefinementDesigns}
-              pending={pending}
-              ready={ready === true}
-              headingRef={detailsHeadingRef}
-              onUseParameters={() => useParameters(selected)}
-              onStartScoring={() => void startScoring(selected.id)}
-              onRefine={(planned) => void queueRefinement(planned)}
-              onCancel={(id) => void cancel(id)}
-              onClose={() => {
-                setDetailsOpen(false);
-                detailsToggleRef.current?.focus();
-              }}
-            />
+          {!dashboard && (
+            <Card className="shrink-0">
+              <CardContent>
+                <CompressionProgress
+                  runs={chronologicalRuns}
+                  designs={designs}
+                  wavelength={wavelength}
+                  selectedId={showDetails ? selectedId : null}
+                  loading={loading || designsLoading}
+                  compactControls
+                  onWavelengthChange={setWavelength}
+                  onSelect={selectRun}
+                />
+              </CardContent>
+            </Card>
           )}
-        </section>
+          <WorkspacePane
+            dashboard={dashboard}
+            id="history-pane"
+            labelledBy="experiment-history-title"
+            title="Laufverlauf"
+            description={`${runs.length} Läufe · Lauf auswählen, um Ergebnisse, Parameter und Protokoll zu öffnen.`}
+            open={historyOpen}
+            onToggle={() => setHistoryOpen((open) => !open)}
+            toggleRef={historyToggleRef}
+          >
+            <ExperimentHistory
+              runs={chronologicalRuns}
+              designs={designs}
+              loading={loading}
+              selectedId={selectedId}
+              detailsOpen={showDetails}
+              onSelect={selectRun}
+              scrollable={dashboard}
+              onNew={dashboard ? undefined : prepareRun}
+              onCollapse={
+                dashboard
+                  ? undefined
+                  : () => {
+                      setHistoryOpen(false);
+                      historyToggleRef.current?.focus();
+                    }
+              }
+            />
+          </WorkspacePane>
+        </div>
+        {dashboard && detailsPane}
       </div>
-      {!parametersOpen && !historyOpen && !showDetails && (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Alle Bereiche sind eingeklappt. Oben einen Arbeitsbereich öffnen.
-        </p>
-      )}
     </div>
   );
 }

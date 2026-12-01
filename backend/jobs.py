@@ -1,4 +1,4 @@
-"""Four background workers and a folder per run; no external queue required."""
+"""Two background workers and a folder per run; no external queue required."""
 
 import json
 import logging
@@ -29,7 +29,7 @@ class Jobs:
         self.timeout = timeout
         self.lock = RLock()
         self.events: dict[str, Event] = {}
-        self.worker = ThreadPoolExecutor(max_workers=4, thread_name_prefix="multi-ife")
+        self.worker = ThreadPoolExecutor(max_workers=2, thread_name_prefix="multi-ife")
         # Pending jobs from a previous process cannot still be owned by this one.
         for job in self.list():
             if job["status"] in ACTIVE:
@@ -85,7 +85,9 @@ class Jobs:
                 write_json(folder / "design.json", payload["design"])
             tables = folder / "tables"
             if table_snapshot is None:
-                tables.symlink_to(self.installation / "tables", target_is_directory=True)
+                tables.symlink_to(
+                    self.installation / "tables", target_is_directory=True
+                )
             else:
                 tables.mkdir()
                 for name, content in table_snapshot.items():

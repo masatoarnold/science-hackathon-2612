@@ -48,7 +48,7 @@ export function ExperimentDetails({
   onStartScoring: () => void;
   onRefine: (designs: ChallengeDesign[]) => void;
   onCancel: (id: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const [details, setDetails] = useState<{
     result: SimulationResult | null;
@@ -115,15 +115,17 @@ export function ExperimentDetails({
             </CardTitle>
             <ExperimentStatusBadge status={run.status} />
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Laufdetails schließen"
-            onClick={onClose}
-          >
-            <X aria-hidden="true" />
-          </Button>
+          {onClose && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Laufdetails schließen"
+              onClick={onClose}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
         </div>
         <CardDescription>
           <time dateTime={run.created_at}>{new Date(run.created_at).toLocaleString("de-DE")}</time>
@@ -148,7 +150,7 @@ export function ExperimentDetails({
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          Parameter links als Vorlage übernehmen und variieren. Dieser Lauf bleibt unverändert.
+          Parameter als Vorlage übernehmen und variieren. Dieser Lauf bleibt unverändert.
         </p>
         {run.error && (
           <p role="alert" className="text-sm text-destructive">

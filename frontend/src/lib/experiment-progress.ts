@@ -1,11 +1,12 @@
 import type { ChallengeDesign } from "./challenge-design";
-import type { SimulationRun } from "./simulation-api";
+import { hasComparableCompression, type SimulationRun } from "./simulation-api";
 
 export type CompressionPoint = {
   run: SimulationRun;
   number: number;
   value: number;
   best: number;
+  comparable: boolean;
 };
 
 // Run numbers include failed and pending runs, so chart labels match the history.
@@ -27,6 +28,14 @@ export function buildCompressionProgress(
       return [];
     }
     best = Math.max(best, value);
-    return [{ run, number: index + 1, value, best }];
+    return [
+      {
+        run,
+        number: index + 1,
+        value,
+        best,
+        comparable: hasComparableCompression(run.summary),
+      },
+    ];
   });
 }
