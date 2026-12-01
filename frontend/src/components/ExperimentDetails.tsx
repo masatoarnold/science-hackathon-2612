@@ -4,13 +4,15 @@ import { Copy, X } from "lucide-react";
 import { ExperimentStatusBadge } from "@/components/ExperimentStatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { pulseEnergy, type ChallengeDesign } from "@/lib/challenge-design";
+import { pulseEnergy, type ChallengeDesign, type DesignConfiguration } from "@/lib/challenge-design";
 import {
+  hasComparableCompression,
   isActive,
   simulationApi,
   type SimulationResult,
   type SimulationRun,
 } from "@/lib/simulation-api";
+import { LocalRefinementControls } from "./LocalRefinementControls";
 import { RunExports } from "./RunExports";
 
 function formatNumber(value: number): string {
@@ -22,11 +24,14 @@ export function ExperimentDetails({
   number,
   design,
   designError,
+  configuration,
+  existingRefinementDesigns,
   pending,
   ready,
   headingRef,
   onUseParameters,
   onStartScoring,
+  onRefine,
   onCancel,
   onClose,
 }: {
@@ -34,11 +39,14 @@ export function ExperimentDetails({
   number: number;
   design?: ChallengeDesign;
   designError?: string;
+  configuration: DesignConfiguration | null;
+  existingRefinementDesigns: ReadonlySet<string>;
   pending: boolean;
   ready: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   onUseParameters: () => void;
   onStartScoring: () => void;
+  onRefine: (designs: ChallengeDesign[]) => void;
   onCancel: (id: string) => void;
   onClose: () => void;
 }) {
@@ -85,6 +93,10 @@ export function ExperimentDetails({
   }, [run.id, run.status]);
 
   const result = details?.result ?? run.summary;
+  const score = result?.compression?.value_g_cm2;
+  const canRefine =
+    run.status === "completed" && score !== undefined && Number.isFinite(score) && score >= 0 &&
+    result?.verification?.status !== "failed";
   const lastOutputTime = result?.last_output_time_s ?? result?.final_time_s;
   const outerRadius = design
     ? design.fuel_radius_um +
@@ -214,6 +226,18 @@ export function ExperimentDetails({
             einschließen.
           </p>
         </section>
+
+        {design && configuration && canRefine && (
+          <LocalRefinementControls
+            design={design}
+            configuration={configuration}
+            existing={existingRefinementDesigns}
+            comparable={hasComparableCompression(result)}
+            ready={ready}
+            pending={pending}
+            onSubmit={onRefine}
+          />
+        )}
 
         {run.status === "completed" && (
           <RunExports

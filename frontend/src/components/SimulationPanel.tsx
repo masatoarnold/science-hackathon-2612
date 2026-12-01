@@ -8,7 +8,7 @@ import { ExperimentHistory } from "@/components/ExperimentHistory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ChallengeDesign } from "@/lib/challenge-design";
+import type { ChallengeDesign, DesignConfiguration } from "@/lib/challenge-design";
 import { isActive, simulationApi, type SimulationRun } from "@/lib/simulation-api";
 import {
   recenterSamplingRanges,
@@ -16,12 +16,16 @@ import {
   samplingParameters,
   type SobolSamplingPlan,
 } from "@/lib/sobol-sampling";
+import { refinementDesignKey } from "../lib/local-refinement";
 
 export function SimulationPanel() {
   const [ready, setReady] = useState<boolean | null>(null);
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [connectionError, setConnectionError] = useState("");
+  const [configuration, setConfiguration] = useState<DesignConfiguration | null>(null);
+  const [configurationError, setConfigurationError] = useState("");
+  const [configurationRetry, setConfigurationRetry] = useState(0);
   const [actionError, setActionError] = useState("");
   const [submissionStatus, setSubmissionStatus] = useState("");
   const [pending, setPending] = useState(false);
@@ -58,10 +62,32 @@ export function SimulationPanel() {
     .filter((run) => run.source === "challenge")
     .map((run) => run.id)
     .join(",");
+  const priorDesignIds = chronologicalRuns
+    .filter((run) => run.source === "challenge" && (run.status === "completed" || isActive(run.status)))
+    .map((run) => run.id)
+    .join(",");
+  const existingRefinementDesigns = useMemo(() => new Set(
+    priorDesignIds.split(",").flatMap((id) => designs[id] ? [refinementDesignKey(designs[id])] : []),
+  ), [designs, priorDesignIds]);
   const selected = runs.find((run) => run.id === selectedId);
   const showDetails = detailsOpen && !!selected;
 
   useEffect(() => () => submissionController.current?.abort(), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setConfigurationError("");
+    simulationApi.designConfiguration(controller.signal)
+      .then((loaded) => {
+        if (!controller.signal.aborted) setConfiguration(loaded);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setConfigurationError(error instanceof Error ? error.message : "Design-Konfiguration konnte nicht geladen werden.");
+        }
+      });
+    return () => controller.abort();
+  }, [configurationRetry]);
 
   useEffect(() => {
     if (!optimizationActive) return;
@@ -172,6 +198,14 @@ export function SimulationPanel() {
     setRuns((current) => [run, ...current.filter((saved) => saved.id !== run.id)]);
   }
 
+  async function queueDesign(design: ChallengeDesign) {
+    const run = await simulationApi.submit({ design });
+    designCache.current.set(run.id, design);
+    setDesigns((current) => ({ ...current, [run.id]: design }));
+    rememberRun(run);
+    return run;
+  }
+
   async function bestPreviousDesign(
     history: SimulationRun[],
     reference: ChallengeDesign,
@@ -257,16 +291,13 @@ export function SimulationPanel() {
           nextDesign = sampleDesigns(design, ranges, count, sampling.configuration, index)[0]!;
           source = best ? `Bestwert aus Lauf ${best.runId.slice(0, 8)}` : source;
           setSubmissionStatus(`Lauf ${index + 1}/${count}: Eingabeprüfung · ${source} …`);
-          await simulationApi.validateDesign(nextDesign);
+          await simulationApi.validateDesign(nextDesign, controller.signal);
         }
         controller.signal.throwIfAborted();
         submitting = true;
         // Let an in-flight POST finish so stopping cannot hide an accepted backend run.
-        let run = await simulationApi.submit({ design: nextDesign });
+        let run = await queueDesign(nextDesign);
         submitted++;
-        designCache.current.set(run.id, nextDesign);
-        setDesigns((current) => ({ ...current, [run.id]: nextDesign }));
-        rememberRun(run);
         setDraftIsDirty(false);
         setWavelength(design.wavelength_nm);
         selectRun(run.id);
@@ -305,6 +336,48 @@ export function SimulationPanel() {
     } finally {
       submissionController.current = null;
       setOptimizationActive(false);
+      setPending(false);
+    }
+  }
+
+  async function queueRefinement(planned: ChallengeDesign[]) {
+    if (pending || submissionController.current || !planned.length) return;
+    const controller = new AbortController();
+    submissionController.current = controller;
+    setPending(true);
+    setActionError("");
+    setSubmissionStatus("");
+    let submitted = 0;
+    let posting = false;
+    try {
+      const { runs: latest } = await simulationApi.list(controller.signal);
+      const available = Math.max(0, 32 - latest.filter((run) => isActive(run.status)).length);
+      if (planned.length > available) {
+        throw new Error(`Nur ${available} freie Plätze in der Warteschlange. Weniger Parameter wählen oder aktive Läufe abwarten.`);
+      }
+      for (const [index, design] of planned.entries()) {
+        setSubmissionStatus(`Verfeinerung · Eingabeprüfung ${index + 1}/${planned.length} …`);
+        try {
+          await simulationApi.validateDesign(design, controller.signal);
+        } catch (error) {
+          throw new Error(`Punkt ${index + 1}: ${error instanceof Error ? error.message : "Eingabeprüfung fehlgeschlagen."}`);
+        }
+      }
+      for (const design of planned) {
+        controller.signal.throwIfAborted();
+        posting = true;
+        setSubmissionStatus(`Verfeinerung · ${submitted}/${planned.length} Läufe eingereiht …`);
+        await queueDesign(design);
+        submitted++;
+      }
+      setSubmissionStatus(`Verfeinerung · ${submitted} ${submitted === 1 ? "Lauf" : "Läufe"} eingereiht.`);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const message = error instanceof Error ? error.message : "Start fehlgeschlagen.";
+      setSubmissionStatus("");
+      setActionError(posting ? `${submitted}/${planned.length} Läufe bestätigt. ${message} Vor einem erneuten Start den Laufverlauf prüfen.` : message);
+    } finally {
+      submissionController.current = null;
       setPending(false);
     }
   }
@@ -529,6 +602,9 @@ export function SimulationPanel() {
                 </p>
               </div>
               <ChallengeDesignForm
+                configuration={configuration}
+                loadError={configurationError}
+                onRetryConfiguration={() => setConfigurationRetry((attempt) => attempt + 1)}
                 ready={ready === true}
                 pending={pending}
                 initialDesign={draftSource?.design}
@@ -573,11 +649,14 @@ export function SimulationPanel() {
               number={chronologicalRuns.findIndex((run) => run.id === selected.id) + 1}
               design={designs[selected.id]}
               designError={designErrors[selected.id]}
+              configuration={configuration}
+              existingRefinementDesigns={existingRefinementDesigns}
               pending={pending}
               ready={ready === true}
               headingRef={detailsHeadingRef}
               onUseParameters={() => useParameters(selected)}
               onStartScoring={() => void startScoring(selected.id)}
+              onRefine={(planned) => void queueRefinement(planned)}
               onCancel={(id) => void cancel(id)}
               onClose={() => {
                 setDetailsOpen(false);

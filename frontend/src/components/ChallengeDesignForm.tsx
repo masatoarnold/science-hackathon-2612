@@ -14,7 +14,6 @@ import {
   type ChallengeDesign,
   type DesignConfiguration,
 } from "@/lib/challenge-design";
-import { simulationApi } from "@/lib/simulation-api";
 import { sampleDesigns, type SamplingRanges, type SobolSamplingPlan } from "@/lib/sobol-sampling";
 
 function FormSection({
@@ -134,6 +133,9 @@ function NumericField({
 }
 
 export function ChallengeDesignForm({
+  configuration,
+  loadError,
+  onRetryConfiguration,
   ready,
   pending,
   onSubmit,
@@ -141,6 +143,9 @@ export function ChallengeDesignForm({
   onDirtyChange,
   submitLabel = "Simulation starten",
 }: {
+  configuration: DesignConfiguration | null;
+  loadError: string;
+  onRetryConfiguration: () => void;
   ready: boolean;
   pending: boolean;
   onSubmit: (design: ChallengeDesign, sampling?: SobolSamplingPlan) => Promise<void>;
@@ -148,34 +153,10 @@ export function ChallengeDesignForm({
   onDirtyChange?: (dirty: boolean) => void;
   submitLabel?: string;
 }) {
-  const [configuration, setConfiguration] = useState<DesignConfiguration | null>(null);
   const [design, setDesign] = useState<ChallengeDesign | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [retry, setRetry] = useState(0);
   const [samplingEnabled, setSamplingEnabled] = useState(false);
   const [samplingRanges, setSamplingRanges] = useState<SamplingRanges>({});
   const [sampleCount, setSampleCount] = useState(16);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadError("");
-    simulationApi
-      .designConfiguration(controller.signal)
-      .then((configuration) => {
-        if (controller.signal.aborted) return;
-        setConfiguration(configuration);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setLoadError(
-            error instanceof Error
-              ? error.message
-              : "Design-Konfiguration konnte nicht geladen werden.",
-          );
-        }
-      });
-    return () => controller.abort();
-  }, [retry]);
 
   useEffect(() => {
     setDesign(initialDesign ?? configuration?.default_design ?? null);
@@ -196,7 +177,7 @@ export function ChallengeDesignForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setRetry((current) => current + 1)}
+              onClick={onRetryConfiguration}
             >
               Konfiguration erneut laden
             </Button>

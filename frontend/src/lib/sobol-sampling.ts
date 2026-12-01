@@ -414,7 +414,7 @@ function validateRange(parameter: SamplingParameter, range: SamplingRange) {
   }
 }
 
-function validateSample(
+export function validateSample(
   design: ChallengeDesign,
   configuration: DesignConfiguration,
 ) {
@@ -460,8 +460,7 @@ function validateSample(
     (category) => category.wavelength_nm === design.wavelength_nm,
   )!.energy_mj;
   const error = pulseError(design.pulse, energyMj);
-  if (error)
-    throw new Error(`${error} Fixierte Pulswerte werden nicht angepasst.`);
+  if (error) throw new Error(error);
 }
 
 export function recenterSamplingRanges(

@@ -88,11 +88,12 @@ export const simulationApi = {
         signal,
       },
     ),
-  validateDesign: (design: ChallengeDesign) =>
+  validateDesign: (design: ChallengeDesign, signal?: AbortSignal) =>
     request<{ input_valid: boolean }>("/design/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ design }),
+      signal,
     }),
   health: (signal?: AbortSignal) =>
     request<{ status: string; simulator_ready: boolean }>("/health", {
