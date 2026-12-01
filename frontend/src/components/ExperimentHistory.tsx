@@ -1,4 +1,4 @@
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Pin, Plus } from "lucide-react";
 
 import { ExperimentStatusBadge } from "@/components/ExperimentStatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,10 @@ export function ExperimentHistory({
     (first, second) =>
       first.created_at.localeCompare(second.created_at) || first.id.localeCompare(second.id),
   );
-  const history = chronologicalRuns.map((run, index) => ({ run, number: index + 1 })).reverse();
+  const history = chronologicalRuns
+    .map((run, index) => ({ run, number: index + 1 }))
+    .reverse()
+    .sort((first, second) => Number(!!second.run.pinned) - Number(!!first.run.pinned));
 
   return (
     <Card className="min-w-0 gap-4">
@@ -67,7 +70,7 @@ export function ExperimentHistory({
                 : "Noch keine Läufe. Links Parameter festlegen und die erste Simulation starten."}
             </p>
           ) : (
-            <ol reversed className="space-y-2" aria-label="Simulationsläufe, neueste zuerst">
+            <ol reversed className="space-y-2" aria-label="Simulationsläufe, angeheftete zuerst">
               {history.map(({ run, number }) => {
                 const design = designs[run.id];
                 const compression = run.status === "completed" ? run.summary?.compression : null;
@@ -76,14 +79,21 @@ export function ExperimentHistory({
                   <li key={run.id} value={number}>
                     <button
                       type="button"
-                      aria-label={`Lauf ${number}, ${run.id.slice(0, 8)}: Details öffnen`}
+                      aria-label={`Lauf ${number}, ${run.id.slice(0, 8)}${run.pinned ? ", angeheftet" : ""}: Details öffnen`}
                       aria-pressed={selected}
                       aria-controls="details-pane"
                       onClick={() => onSelect(run.id)}
-                      className={`w-full space-y-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "border-primary bg-accent" : "bg-background hover:bg-muted/50"}`}
+                      className={`w-full space-y-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected || run.pinned ? "border-primary bg-accent" : "bg-background hover:bg-muted/50"}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold">Lauf {number}</span>
+                        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                          Lauf {number}
+                          {run.pinned && (
+                            <Badge variant="outline">
+                              <Pin aria-hidden="true" /> Angeheftet
+                            </Badge>
+                          )}
+                        </span>
                         <ExperimentStatusBadge status={run.status} />
                       </div>
                       <div className="text-xs text-muted-foreground">

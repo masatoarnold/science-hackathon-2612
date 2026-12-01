@@ -43,6 +43,7 @@ export type SimulationRun = {
   error: string | null;
   challenge_validated: boolean;
   scoring_of?: string;
+  pinned?: boolean;
   summary: SimulationResult | null;
 };
 
