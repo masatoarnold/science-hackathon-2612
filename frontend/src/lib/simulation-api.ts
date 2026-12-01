@@ -95,6 +95,8 @@ export const simulationApi = {
     }),
   list: (signal?: AbortSignal) =>
     request<{ runs: SimulationRun[] }>("/runs", { signal }),
+  get: (id: string, signal?: AbortSignal) =>
+    request<SimulationRun>(`/runs/${encodeURIComponent(id)}`, { signal }),
   submit: (input: SimulationInput) =>
     request<SimulationRun>("/runs", {
       method: "POST",

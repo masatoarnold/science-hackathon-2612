@@ -1,6 +1,6 @@
 # MULTI-IFE backend
 
-A local Python backend serving REST and MCP together on port 8000, using Starlette, Uvicorn and the MCP SDK. Both interfaces share one background worker that runs simulations sequentially. Each run has its own directory containing the input, logs, outputs, and persistent JSON status.
+A local Python backend serving REST and MCP together on port 8000, using Starlette, Uvicorn and the MCP SDK. Both interfaces share a pool of four background workers, allowing up to four simulations to run concurrently. Each run has its own directory containing the input, logs, outputs, and persistent JSON status.
 
 ```text
 POST /runs → validate input → queue → MULTI-IFE → parse fort.10 → results
@@ -125,7 +125,7 @@ Compression uses `3 M_DT(R) / (4π R²)`, with radii containing at least half th
 
 **This is not the organizers' validator.** Typed design submissions enforce fixed input settings and pulse constraints as described above; legacy example/raw submissions only receive basic format checks. Neither path certifies physical plausibility, measured delivered energy/power, scoring zoning, or actual completion to 100 ns. Every job explicitly returns `challenge_validated: false`. The bundled examples are installation checks, not valid challenge submissions.
 
-Next steps: verify measured outputs against challenge limits, support additional physically justified material/table mappings, and add an optimizer on top of the typed submission API. A database or external queue is unnecessary for this single-worker prototype.
+Next steps: verify measured outputs against challenge limits, support additional physically justified material/table mappings, and add an optimizer on top of the typed submission API. A database or external queue is unnecessary for this four-worker prototype.
 
 ## Checks
 

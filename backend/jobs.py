@@ -1,4 +1,4 @@
-"""A single background worker and a folder per run; no external queue required."""
+"""Four background workers and a folder per run; no external queue required."""
 
 import json
 import logging
@@ -29,7 +29,7 @@ class Jobs:
         self.timeout = timeout
         self.lock = RLock()
         self.events: dict[str, Event] = {}
-        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="multi-ife")
+        self.worker = ThreadPoolExecutor(max_workers=4, thread_name_prefix="multi-ife")
         # Pending jobs from a previous process cannot still be owned by this one.
         for job in self.list():
             if job["status"] in ACTIVE:

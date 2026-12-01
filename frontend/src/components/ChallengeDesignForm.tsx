@@ -8,13 +8,14 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   insertPulsePoint,
+  numericalFields,
   pulseEnergy,
   pulseError,
   type ChallengeDesign,
   type DesignConfiguration,
 } from "@/lib/challenge-design";
 import { simulationApi } from "@/lib/simulation-api";
-import { sampleDesigns, type SamplingRanges } from "@/lib/sobol-sampling";
+import { sampleDesigns, type SamplingRanges, type SobolSamplingPlan } from "@/lib/sobol-sampling";
 
 function FormSection({
   title,
@@ -132,22 +133,6 @@ function NumericField({
   );
 }
 
-const numericalFields: {
-  key: keyof ChallengeDesign["numerics"];
-  label: string;
-  integer?: boolean;
-}[] = [
-  { key: "dt_min_ps", label: "Minimaler Zeitschritt (ps)" },
-  { key: "dt_initial_ps", label: "Anfangszeitschritt (ps)" },
-  { key: "dt_max_ps", label: "Maximaler Zeitschritt (ps)" },
-  { key: "max_steps", label: "Maximale Schrittzahl", integer: true },
-  { key: "subcycles", label: "Unterzyklen", integer: true },
-  { key: "output_interval_ns", label: "Ergebnis-Ausgabeintervall (ns)" },
-  { key: "output_every_steps", label: "Ergebnisausgabe alle N Schritte", integer: true },
-  { key: "ascii_interval_ns", label: "Protokollintervall (ns)" },
-  { key: "ascii_every_steps", label: "Protokoll alle N Schritte", integer: true },
-];
-
 export function ChallengeDesignForm({
   ready,
   pending,
@@ -158,7 +143,7 @@ export function ChallengeDesignForm({
 }: {
   ready: boolean;
   pending: boolean;
-  onSubmit: (designs: ChallengeDesign[]) => Promise<void>;
+  onSubmit: (design: ChallengeDesign, sampling?: SobolSamplingPlan) => Promise<void>;
   initialDesign?: ChallengeDesign;
   onDirtyChange?: (dirty: boolean) => void;
   submitLabel?: string;
@@ -226,30 +211,33 @@ export function ChallengeDesignForm({
   }
 
   const currentDesign = design;
+  const currentConfiguration = configuration;
   const energy = pulseEnergy(design.pulse);
   const budget = configuration.wavelengths.find(
     (category) => category.wavelength_nm === design.wavelength_nm,
   )!.energy_mj;
-  const pulseValidation = pulseError(design.pulse, budget);
+  const pulseValidation = samplingEnabled ? "" : pulseError(design.pulse, budget);
   const selectedMaterials = [
     design.fuel_material,
     ...design.ablator_layers.map((layer) => layer.material),
   ];
-  const missingMaterials = configuration.materials.filter(
-    (material) => selectedMaterials.includes(material.id) && !material.available,
-  );
+  const missingMaterials = samplingEnabled
+    ? []
+    : configuration.materials.filter(
+        (material) => selectedMaterials.includes(material.id) && !material.available,
+      );
   const outerRadius =
     design.fuel_radius_um +
     design.ablator_layers.reduce((total, layer) => total + layer.thickness_um, 0);
   const timeStepsValid =
-    design.numerics.dt_min_ps <= design.numerics.dt_initial_ps &&
-    design.numerics.dt_initial_ps <= design.numerics.dt_max_ps;
+    samplingEnabled ||
+    (design.numerics.dt_min_ps <= design.numerics.dt_initial_ps &&
+      design.numerics.dt_initial_ps <= design.numerics.dt_max_ps);
 
-  let plannedDesigns = [design];
   let samplingError = "";
-  if (samplingEnabled && !pulseValidation) {
+  if (samplingEnabled) {
     try {
-      plannedDesigns = sampleDesigns(design, samplingRanges, sampleCount, budget);
+      sampleDesigns(design, samplingRanges, sampleCount, configuration);
     } catch (error) {
       samplingError = error instanceof Error ? error.message : "Ungültige Sobol-Konfiguration.";
     }
@@ -257,9 +245,9 @@ export function ChallengeDesignForm({
 
   function update<K extends keyof ChallengeDesign>(key: K, value: ChallengeDesign[K]) {
     if (
-      key === "ablator_layers" &&
       Array.isArray(value) &&
-      value.length !== currentDesign.ablator_layers.length
+      ((key === "ablator_layers" && value.length !== currentDesign.ablator_layers.length) ||
+        (key === "pulse" && value.length !== currentDesign.pulse.length))
     ) {
       setSamplingRanges({});
     }
@@ -286,7 +274,12 @@ export function ChallengeDesignForm({
       pending
     )
       return;
-    void onSubmit(plannedDesigns);
+    void onSubmit(
+      currentDesign,
+      samplingEnabled
+        ? { ranges: samplingRanges, count: sampleCount, configuration: currentConfiguration }
+        : undefined,
+    );
   }
 
   return (
@@ -306,6 +299,7 @@ export function ChallengeDesignForm({
         <legend className="sr-only">Challenge-Parameter</legend>
         <SobolSamplingControls
           design={design}
+          configuration={configuration}
           enabled={samplingEnabled}
           ranges={samplingRanges}
           count={sampleCount}
@@ -724,7 +718,7 @@ export function ChallengeDesignForm({
           {pending
             ? "Anfrage läuft …"
             : samplingEnabled
-              ? `${sampleCount} Sobol-Läufe starten`
+              ? `${sampleCount} adaptive Sobol-Läufe starten`
               : submitLabel}
         </Button>
       </div>

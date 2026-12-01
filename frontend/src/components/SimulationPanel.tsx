@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ChallengeDesign } from "@/lib/challenge-design";
 import { isActive, simulationApi, type SimulationRun } from "@/lib/simulation-api";
+import {
+  recenterSamplingRanges,
+  sampleDesigns,
+  samplingParameters,
+  type SobolSamplingPlan,
+} from "@/lib/sobol-sampling";
 
 export function SimulationPanel() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -19,6 +25,8 @@ export function SimulationPanel() {
   const [actionError, setActionError] = useState("");
   const [submissionStatus, setSubmissionStatus] = useState("");
   const [pending, setPending] = useState(false);
+  const [optimizationActive, setOptimizationActive] = useState(false);
+  const submissionController = useRef<AbortController | null>(null);
   const [parametersOpen, setParametersOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -52,6 +60,18 @@ export function SimulationPanel() {
     .join(",");
   const selected = runs.find((run) => run.id === selectedId);
   const showDetails = detailsOpen && !!selected;
+
+  useEffect(() => () => submissionController.current?.abort(), []);
+
+  useEffect(() => {
+    if (!optimizationActive) return;
+    function warnBeforeLeaving(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [optimizationActive]);
 
   useEffect(() => {
     if (showDetails) detailsHeadingRef.current?.focus();
@@ -147,57 +167,144 @@ export function SimulationPanel() {
     prepareRun();
   }
 
-  async function submit(plannedDesigns: ChallengeDesign[]) {
-    if (pending || !plannedDesigns.length) return;
+  function rememberRun(run: SimulationRun) {
+    runRevision.current += 1;
+    setRuns((current) => [run, ...current.filter((saved) => saved.id !== run.id)]);
+  }
+
+  async function bestPreviousDesign(
+    history: SimulationRun[],
+    reference: ChallengeDesign,
+    sampling: SobolSamplingPlan,
+    signal: AbortSignal,
+  ): Promise<{ design: ChallengeDesign; runId: string } | null> {
+    const fixedParameters = samplingParameters(reference, sampling.configuration).filter(
+      (parameter) => !sampling.ranges[parameter.id],
+    );
+    const candidates = history
+      .filter((run) => {
+        const value = run.summary?.compression?.value_g_cm2;
+        return (
+          run.source === "challenge" &&
+          run.status === "completed" &&
+          run.summary?.verification?.status !== "failed" &&
+          value !== undefined &&
+          Number.isFinite(value) &&
+          value >= 0
+        );
+      })
+      .sort(
+        (first, second) =>
+          second.summary!.compression!.value_g_cm2 - first.summary!.compression!.value_g_cm2 ||
+          first.created_at.localeCompare(second.created_at) ||
+          first.id.localeCompare(second.id),
+      );
+    for (const run of candidates) {
+      signal.throwIfAborted();
+      let design = designCache.current.get(run.id);
+      if (!design) {
+        ({ design } = await simulationApi.design(run.id, signal));
+        designCache.current.set(run.id, design);
+        setDesigns((current) => ({ ...current, [run.id]: design! }));
+      }
+      const candidateParameters = samplingParameters(design, sampling.configuration);
+      if (
+        fixedParameters.every((parameter) =>
+          candidateParameters.some(
+            (candidate) => candidate.id === parameter.id && candidate.value === parameter.value,
+          ),
+        ) &&
+        design.wavelength_nm === reference.wavelength_nm &&
+        design.fuel_material === reference.fuel_material &&
+        design.ablator_layers.length === reference.ablator_layers.length &&
+        design.ablator_layers.every(
+          (layer, index) => layer.material === reference.ablator_layers[index]!.material,
+        )
+      ) {
+        return { design, runId: run.id };
+      }
+    }
+    return null;
+  }
+
+  async function submit(design: ChallengeDesign, sampling?: SobolSamplingPlan) {
+    if (pending || submissionController.current) return;
+    const controller = new AbortController();
+    submissionController.current = controller;
     setPending(true);
+    setOptimizationActive(!!sampling);
     setActionError("");
     setSubmissionStatus("");
+    const count = sampling?.count ?? 1;
     let submitted = 0;
     let submitting = false;
     try {
-      const availableSlots = Math.max(0, 32 - runs.filter((run) => isActive(run.status)).length);
-      if (plannedDesigns.length > availableSlots) {
-        throw new Error(
-          `Nur ${availableSlots} freie Plätze in der Warteschlange; weniger Läufe wählen oder aktive Läufe abwarten.`,
-        );
-      }
-      if (plannedDesigns.length > 1) {
-        for (const [index, design] of plannedDesigns.entries()) {
-          setSubmissionStatus(`Eingabeprüfung ${index + 1}/${plannedDesigns.length} …`);
-          try {
-            await simulationApi.validateDesign(design);
-          } catch (error) {
-            throw new Error(
-              `Stichprobe ${index + 1}: ${error instanceof Error ? error.message : "Eingabeprüfung fehlgeschlagen."}`,
-            );
+      for (let index = 0; index < count; index++) {
+        controller.signal.throwIfAborted();
+        let nextDesign = design;
+        let source = "Formularwerte";
+        if (sampling) {
+          setSubmissionStatus(`Lauf ${index + 1}/${count}: beste Vorlage suchen …`);
+          const history = await simulationApi.list(controller.signal);
+          if (history.runs.filter((run) => isActive(run.status)).length >= 32) {
+            throw new Error("Warteschlange voll; aktive Läufe abwarten.");
           }
+          const best = await bestPreviousDesign(history.runs, design, sampling, controller.signal);
+          const ranges = best
+            ? recenterSamplingRanges(best.design, sampling.ranges, sampling.configuration, design)
+            : sampling.ranges;
+          // Fixed fields always come from the form, not a previous run.
+          nextDesign = sampleDesigns(design, ranges, count, sampling.configuration, index)[0]!;
+          source = best ? `Bestwert aus Lauf ${best.runId.slice(0, 8)}` : source;
+          setSubmissionStatus(`Lauf ${index + 1}/${count}: Eingabeprüfung · ${source} …`);
+          await simulationApi.validateDesign(nextDesign);
+        }
+        controller.signal.throwIfAborted();
+        submitting = true;
+        // Let an in-flight POST finish so stopping cannot hide an accepted backend run.
+        let run = await simulationApi.submit({ design: nextDesign });
+        submitted++;
+        designCache.current.set(run.id, nextDesign);
+        setDesigns((current) => ({ ...current, [run.id]: nextDesign }));
+        rememberRun(run);
+        setDraftIsDirty(false);
+        setWavelength(design.wavelength_nm);
+        selectRun(run.id);
+        if (!sampling) break;
+        setSubmissionStatus(`Lauf ${index + 1}/${count} läuft · ${source}. Warte auf Ergebnis …`);
+        while (isActive(run.status)) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          controller.signal.throwIfAborted();
+          run = await simulationApi.get(run.id, controller.signal);
+          rememberRun(run);
+        }
+        if (run.status !== "completed") {
+          throw new Error(
+            `Lauf ${run.id.slice(0, 8)} nicht abgeschlossen. ${run.error ?? "Lauffolge beendet."}`,
+          );
         }
       }
-      submitting = true;
-      let lastRun: SimulationRun | undefined;
-      for (const design of plannedDesigns) {
-        setSubmissionStatus(`${submitted}/${plannedDesigns.length} Läufe eingereiht …`);
-        const run = await simulationApi.submit({ design });
-        submitted++;
-        runRevision.current += 1;
-        designCache.current.set(run.id, design);
-        setDesigns((current) => ({ ...current, [run.id]: design }));
-        setRuns((current) => [run, ...current.filter((saved) => saved.id !== run.id)]);
-        lastRun = run;
-      }
-      setDraftIsDirty(false);
-      setWavelength(plannedDesigns[0]!.wavelength_nm);
-      if (lastRun) selectRun(lastRun.id);
-      setSubmissionStatus(`${submitted} ${submitted === 1 ? "Lauf" : "Läufe"} eingereiht.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Start fehlgeschlagen.";
-      setSubmissionStatus("");
-      setActionError(
-        submitting
-          ? `${submitted}/${plannedDesigns.length} Läufe bestätigt. ${message} Bereits eingereihte Läufe bleiben erhalten. Bei Verbindungsfehlern vor erneutem Start den Laufverlauf prüfen.`
-          : message,
+      controller.signal.throwIfAborted();
+      setSubmissionStatus(
+        sampling ? `${submitted}/${count} adaptive Läufe abgeschlossen.` : "1 Lauf eingereiht.",
       );
+    } catch (error) {
+      if (controller.signal.aborted) {
+        setSubmissionStatus(
+          `Optimierung gestoppt · ${submitted}/${count} Läufe gestartet. Ein aktiver Backend-Lauf läuft weiter.`,
+        );
+      } else {
+        const message = error instanceof Error ? error.message : "Start fehlgeschlagen.";
+        setSubmissionStatus("");
+        setActionError(
+          submitting
+            ? `${submitted}/${count} Läufe bestätigt. ${message} Keine weiteren automatischen Starts. Bereits eingereihte Läufe bleiben erhalten. Bei Verbindungsfehlern vor erneutem Start den Laufverlauf prüfen.`
+            : message,
+        );
+      }
     } finally {
+      submissionController.current = null;
+      setOptimizationActive(false);
       setPending(false);
     }
   }
@@ -311,6 +418,20 @@ export function SimulationPanel() {
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground empty:hidden">
         {submissionStatus}
       </p>
+      {optimizationActive && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => submissionController.current?.abort()}
+          >
+            Optimierung stoppen
+          </Button>
+          <span className="text-muted-foreground">
+            Keine weiteren Starts; ein aktiver Backend-Lauf läuft weiter. Seite geöffnet lassen.
+          </span>
+        </div>
+      )}
       {Object.keys(designErrors).length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="alert" className="text-destructive">
@@ -368,7 +489,8 @@ export function SimulationPanel() {
                 Feste Vorgaben: höchstens 330 TW · Pulsfenster 0–15 ns.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-5 xl:max-h-[calc(100dvh-19rem)] xl:overflow-y-auto">
+            {/* Contain absolutely positioned form controls within the scrolling panel. */}
+            <CardContent className="relative space-y-5 xl:max-h-[calc(100dvh-19rem)] xl:overflow-y-auto">
               <CompressionProgress
                 runs={chronologicalRuns}
                 designs={designs}
