@@ -1,6 +1,6 @@
 # MULTI-IFE backend
 
-A local Python backend with no third-party dependencies. One background worker runs simulations sequentially. Each run has its own directory containing the input, logs, outputs, and persistent JSON status.
+A local Python backend serving REST and MCP together on port 8000, using Starlette, Uvicorn and the MCP SDK. Both interfaces share one background worker that runs simulations sequentially. Each run has its own directory containing the input, logs, outputs, and persistent JSON status.
 
 ```text
 POST /runs → validate input → queue → MULTI-IFE → parse fort.10 → results
@@ -8,13 +8,15 @@ POST /runs → validate input → queue → MULTI-IFE → parse fort.10 → resu
 
 ## Files
 
-| File           | Responsibility                                  |
-| -------------- | ----------------------------------------------- |
-| `main.py`      | HTTP API on localhost:8000                      |
-| `jobs.py`      | Queue, lifecycle, run directories, cancellation |
-| `simulator.py` | Input checks and simulator subprocess           |
-| `results.py`   | Text-output reader and compression calculation  |
-| `tests/`       | Parser, score, job lifecycle, and API checks    |
+| File            | Responsibility                                  |
+| --------------- | ----------------------------------------------- |
+| `main.py`       | REST and MCP application on localhost:8000      |
+| `service.py`    | Simulation operations shared by REST and MCP    |
+| `mcp_server.py` | MCP tool definitions                            |
+| `jobs.py`       | Queue, lifecycle, run directories, cancellation |
+| `simulator.py`  | Input checks and simulator subprocess           |
+| `results.py`    | Text-output reader and compression calculation  |
+| `tests/`        | Parser, score, job lifecycle, and API checks    |
 
 ## 1. Prepare the simulator
 
@@ -34,8 +36,10 @@ The Fortran source remains unmodified. The simulator and generated runs are igno
 From the repository root:
 
 ```bash
-python3 -m backend.main
+uv run --project backend python -m backend.main
 ```
+
+`uv` installs the backend dependencies into its project environment. REST routes are unchanged; MCP is available at `http://127.0.0.1:8000/mcp` in the same process. See [MCP.md](MCP.md) for external-agent setup and the optional `--allow-execution` flag, which enables MCP launch/cancellation tools without changing REST behavior.
 
 Optional environment variables:
 
@@ -126,5 +130,5 @@ Next steps: verify measured outputs against challenge limits, support additional
 ## Checks
 
 ```bash
-python3 -m unittest discover -s backend/tests -v
+uv run --project backend python -m unittest discover -s backend/tests -v
 ```

@@ -2,6 +2,8 @@
 
 We are creating an optimization platform that allows researchers to iterate fast on simulation parameters. Maximum visibility and control, AI-assisted experiment runs.
 
+The backend incorporates a MCP.
+
 Iterate and ignite!
 
 Excalidraw brainstorming: https://excalidraw.com/#room=4bc09a4fdcdf8fbfc76d,m_qxyWXYBR7HrxidFroHzQ

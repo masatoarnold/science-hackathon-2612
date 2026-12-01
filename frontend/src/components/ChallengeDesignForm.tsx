@@ -4,13 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   insertPulsePoint,
   pulseEnergy,
@@ -45,6 +39,55 @@ function FormSection({
       </summary>
       <div className="space-y-4 border-t p-4 sm:p-5">{children}</div>
     </details>
+  );
+}
+
+function RadioField({
+  id,
+  label,
+  value,
+  onValueChange,
+  options,
+  disabled,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  options: { value: string; label: string; disabled?: boolean }[];
+  disabled: boolean;
+}) {
+  return (
+    <fieldset className="min-w-0 space-y-3">
+      <legend id={`${id}-label`} className="text-sm font-medium">
+        {label}
+      </legend>
+      <RadioGroup
+        name={id}
+        aria-labelledby={`${id}-label`}
+        value={value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        {options.map((option) => (
+          <div key={option.value} className="flex items-center gap-3">
+            <RadioGroupItem
+              id={`${id}-${option.value}`}
+              value={option.value}
+              disabled={disabled || option.disabled}
+              className="peer"
+            />
+            <Label
+              htmlFor={`${id}-${option.value}`}
+              className="cursor-pointer leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
+            >
+              {option.label}
+            </Label>
+          </div>
+        ))}
+      </RadioGroup>
+    </fieldset>
   );
 }
 
@@ -107,10 +150,14 @@ export function ChallengeDesignForm({
   ready,
   pending,
   onSubmit,
+  initialDesign,
+  submitLabel = "Simulation starten",
 }: {
   ready: boolean;
   pending: boolean;
   onSubmit: (design: ChallengeDesign) => Promise<void>;
+  initialDesign?: ChallengeDesign;
+  submitLabel?: string;
 }) {
   const [configuration, setConfiguration] = useState<DesignConfiguration | null>(null);
   const [design, setDesign] = useState<ChallengeDesign | null>(null);
@@ -125,7 +172,7 @@ export function ChallengeDesignForm({
       .then((configuration) => {
         if (controller.signal.aborted) return;
         setConfiguration(configuration);
-        setDesign(configuration.default_design);
+        setDesign(initialDesign ?? configuration.default_design);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -137,7 +184,7 @@ export function ChallengeDesignForm({
         }
       });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, initialDesign]);
 
   if (!configuration || !design) {
     return (
@@ -227,86 +274,68 @@ export function ChallengeDesignForm({
           description={`${design.wavelength_nm} nm · ${budget.toLocaleString("de-DE")} MJ · DT-Radius ${design.fuel_radius_um.toLocaleString("de-DE")} µm`}
           initiallyOpen
         >
-            <div className="space-y-2">
-              <Label htmlFor="design-wavelength">Wellenlängenkategorie und feste Energie</Label>
-              <Select
-                value={String(design.wavelength_nm)}
-                onValueChange={(value) => update("wavelength_nm", Number(value))}
-                disabled={pending}
-              >
-                <SelectTrigger id="design-wavelength" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {configuration.wavelengths.map((category) => (
-                    <SelectItem key={category.wavelength_nm} value={String(category.wavelength_nm)}>
-                      {category.wavelength_nm} nm · {category.energy_mj.toLocaleString("de-DE")} MJ
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Kritische Dichte: {(1.115e21 / (design.wavelength_nm / 1000) ** 2).toExponential(4)}{" "}
-                cm⁻³ (abgeleitet).
-              </p>
-            </div>
+          <div className="space-y-2">
+            <RadioField
+              id="design-wavelength"
+              label="Wellenlängenkategorie und feste Energie"
+              value={String(design.wavelength_nm)}
+              onValueChange={(value) => update("wavelength_nm", Number(value))}
+              disabled={pending}
+              options={configuration.wavelengths.map((category) => ({
+                value: String(category.wavelength_nm),
+                label: `${category.wavelength_nm} nm · ${category.energy_mj.toLocaleString("de-DE")} MJ`,
+              }))}
+            />
+            <p className="text-xs text-muted-foreground">
+              Kritische Dichte: {(1.115e21 / (design.wavelength_nm / 1000) ** 2).toExponential(4)}{" "}
+              cm⁻³ (abgeleitet).
+            </p>
+          </div>
 
-            <fieldset className="min-w-0 space-y-3 border-t pt-4">
-              <legend className="pr-2 text-sm font-medium">Massive DT-Kugel</legend>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <NumericField
-                  id="design-fuel-radius"
-                  label="DT-Radius (µm)"
-                  value={design.fuel_radius_um}
-                  min={1e-6}
-                  max={1e8}
-                  onChange={(value) => update("fuel_radius_um", value)}
-                />
-                <NumericField
-                  id="design-fuel-cells"
-                  label="DT-Zellen"
-                  value={design.fuel_cells}
-                  integer
-                  min={1}
-                  max={1_000_000}
-                  onChange={(value) => update("fuel_cells", value)}
-                />
-                <NumericField
-                  id="design-fuel-zoning"
-                  label="DT-Zonierungsfaktor (1 = gleichmäßig)"
-                  value={design.fuel_zoning_ratio}
-                  min={1e-6}
-                  max={1e6}
-                  onChange={(value) => update("fuel_zoning_ratio", value)}
-                />
-                <div className="space-y-2">
-                  <Label htmlFor="design-fuel-material">DT-Tabellensatz</Label>
-                  <Select
-                    value={design.fuel_material}
-                    onValueChange={(value) => update("fuel_material", value)}
-                    disabled={pending}
-                  >
-                    <SelectTrigger id="design-fuel-material" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {configuration.materials
-                        .filter((material) => material.fuel)
-                        .map((material) => (
-                          <SelectItem
-                            key={material.id}
-                            value={material.id}
-                            disabled={!material.available}
-                          >
-                            {material.label}
-                            {!material.available ? " (Tabellen fehlen)" : ""}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </fieldset>
+          <fieldset className="min-w-0 space-y-3 border-t pt-4">
+            <legend className="pr-2 text-sm font-medium">Massive DT-Kugel</legend>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <NumericField
+                id="design-fuel-radius"
+                label="DT-Radius (µm)"
+                value={design.fuel_radius_um}
+                min={1e-6}
+                max={1e8}
+                onChange={(value) => update("fuel_radius_um", value)}
+              />
+              <NumericField
+                id="design-fuel-cells"
+                label="DT-Zellen"
+                value={design.fuel_cells}
+                integer
+                min={1}
+                max={1_000_000}
+                onChange={(value) => update("fuel_cells", value)}
+              />
+              <NumericField
+                id="design-fuel-zoning"
+                label="DT-Zonierungsfaktor (1 = gleichmäßig)"
+                value={design.fuel_zoning_ratio}
+                min={1e-6}
+                max={1e6}
+                onChange={(value) => update("fuel_zoning_ratio", value)}
+              />
+            </div>
+            <RadioField
+              id="design-fuel-material"
+              label="DT-Tabellensatz"
+              value={design.fuel_material}
+              onValueChange={(value) => update("fuel_material", value)}
+              disabled={pending}
+              options={configuration.materials
+                .filter((material) => material.fuel)
+                .map((material) => ({
+                  value: material.id,
+                  label: `${material.label}${!material.available ? " (Tabellen fehlen)" : ""}`,
+                  disabled: !material.available,
+                }))}
+            />
+          </fieldset>
         </FormSection>
 
         <FormSection
@@ -356,39 +385,27 @@ export function ChallengeDesignForm({
                   Entfernen
                 </Button>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor={`layer-material-${index}`}>Material</Label>
-                <Select
-                  value={layer.material}
-                  disabled={pending}
-                  onValueChange={(value) =>
-                    update(
-                      "ablator_layers",
-                      design.ablator_layers.map((entry, position) =>
-                        position === index ? { ...entry, material: value } : entry,
-                      ),
-                    )
-                  }
-                >
-                  <SelectTrigger id={`layer-material-${index}`} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {configuration.materials
-                      .filter((material) => !material.fuel)
-                      .map((material) => (
-                        <SelectItem
-                          key={material.id}
-                          value={material.id}
-                          disabled={!material.available}
-                        >
-                          {material.label}
-                          {!material.available ? " (Tabellen fehlen)" : ""}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <RadioField
+                id={`layer-material-${index}`}
+                label="Material"
+                value={layer.material}
+                disabled={pending}
+                onValueChange={(value) =>
+                  update(
+                    "ablator_layers",
+                    design.ablator_layers.map((entry, position) =>
+                      position === index ? { ...entry, material: value } : entry,
+                    ),
+                  )
+                }
+                options={configuration.materials
+                  .filter((material) => !material.fuel)
+                  .map((material) => ({
+                    value: material.id,
+                    label: `${material.label}${!material.available ? " (Tabellen fehlen)" : ""}`,
+                    disabled: !material.available,
+                  }))}
+              />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <NumericField
                   id={`layer-thickness-${index}`}
@@ -612,36 +629,36 @@ export function ChallengeDesignForm({
         </p>
       </FormSection>
       <div className="space-y-4 rounded-lg border bg-muted/30 p-4 sm:p-5">
-          {pulseValidation && (
-            <p role="alert" className="text-sm text-destructive">
-              Laserpuls: {pulseValidation}
-            </p>
-          )}
-          {!timeStepsValid && (
-            <p role="alert" className="text-sm text-destructive">
-              Simulationsparameter: Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.
-            </p>
-          )}
-          {missingMaterials.length > 0 && (
-            <p role="alert" className="text-sm text-destructive">
-              Materialtabellen fehlen: {missingMaterials.map((material) => material.label).join(", ")}
-              .
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">
-            Startwerte sind nicht optimiert. Der Backend-Generator prüft Eingaberegeln und setzt feste
-            Einstellungen; die physikalische Eignung und die Werte aus dem tatsächlichen Scoring-Lauf
-            sind damit nicht zertifiziert.
+        {pulseValidation && (
+          <p role="alert" className="text-sm text-destructive">
+            Laserpuls: {pulseValidation}
           </p>
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={
-              !ready || pending || !!pulseValidation || !!missingMaterials.length || !timeStepsValid
-            }
-          >
-            {pending ? "Anfrage läuft …" : "Simulation starten"}
-          </Button>
+        )}
+        {!timeStepsValid && (
+          <p role="alert" className="text-sm text-destructive">
+            Simulationsparameter: Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.
+          </p>
+        )}
+        {missingMaterials.length > 0 && (
+          <p role="alert" className="text-sm text-destructive">
+            Materialtabellen fehlen: {missingMaterials.map((material) => material.label).join(", ")}
+            .
+          </p>
+        )}
+        <p className="text-sm text-muted-foreground">
+          Startwerte sind nicht optimiert. Der Backend-Generator prüft Eingaberegeln und setzt feste
+          Einstellungen; die physikalische Eignung und die Werte aus dem tatsächlichen Scoring-Lauf
+          sind damit nicht zertifiziert.
+        </p>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={
+            !ready || pending || !!pulseValidation || !!missingMaterials.length || !timeStepsValid
+          }
+        >
+          {pending ? "Anfrage läuft …" : submitLabel}
+        </Button>
       </div>
     </form>
   );

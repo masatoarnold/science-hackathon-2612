@@ -61,6 +61,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const simulationApi = {
   designConfiguration: (signal?: AbortSignal) =>
     request<DesignConfiguration>("/design/config", { signal }),
+  design: (id: string, signal?: AbortSignal) =>
+    request<{ design: ChallengeDesign }>(
+      `/runs/${encodeURIComponent(id)}/design`,
+      {
+        signal,
+      },
+    ),
   health: (signal?: AbortSignal) =>
     request<{ status: string; simulator_ready: boolean }>("/health", {
       signal,
