@@ -3,7 +3,7 @@ import "./index.css";
 
 export function App() {
   return (
-    <main className="mx-auto min-h-screen w-full max-w-7xl p-4 sm:p-6">
+    <main className="mx-auto min-h-screen w-full max-w-[1800px] p-4 sm:p-6">
       <SimulationPanel />
     </main>
   );

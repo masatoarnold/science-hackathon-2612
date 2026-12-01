@@ -1,6 +1,7 @@
 """Typed challenge designs and generation of MULTI-IFE m150304 namelists."""
 
 import math
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
@@ -70,6 +71,10 @@ NUMERICAL_LIMITS = {
     "ascii_every_steps": (1, 2_000_000_000),
 }
 INTEGER_SETTINGS = {"max_steps", "subcycles", "output_every_steps", "ascii_every_steps"}
+INITIAL_TEMPERATURE_EV = 1.55e-3
+# Local input convenience only; no organizer tolerance has been specified.
+INPUT_ENERGY_REL_TOL = 1e-6
+INPUT_ENERGY_ABS_TOL_MJ = 1e-9
 
 
 def default_design() -> dict:
@@ -97,7 +102,7 @@ def default_design() -> dict:
             "max_steps": 1_000_000,
             "subcycles": 5,
             "output_interval_ns": 0.1,
-            "output_every_steps": 1_000_000,
+            "output_every_steps": 1,
             "ascii_interval_ns": 100,
             "ascii_every_steps": 1_000_000,
         },
@@ -144,8 +149,8 @@ def configuration(installation: Path) -> dict:
             "Je ein Design für 351/527/1053 nm plus physikalisch begründeter Effizienzvergleich erforderlich.",
             "Entscheidend sind Energie und Leistung aus dem Scoring-Lauf der Veranstalter, nicht nur die Eingabewerte.",
         ],
-        "preset_note": "Materialzustände sind feste Startannahmen, keine Challenge-Vorgaben: DT 0,224, Al 2,7 und Be 1,85 g/cm³; Anfangstemperatur 1,55 × 10⁻⁶ keV (≈18 K). Physikalische Eignung prüfen. Carbon wird wegen der enthaltenen CH/DLC-EOS nicht angeboten; W und eigene Tabellen benötigen eine geprüfte Materialzuordnung und sind hier noch nicht unterstützt.",
-        "implementation_limits": "m150304 unterstützt höchstens 100 Pulspunkte und 100 Schichten insgesamt. nreduce bleibt für die Auswertung bei 1. Das Formular ersetzt keine vollständige Challenge-Validierung.",
+        "preset_note": "Materialzustände sind feste Startannahmen, keine Challenge-Vorgaben: DT 0,224, Al 2,7 und Be 1,85 g/cm³; Anfangstemperatur 1,55 × 10⁻³ eV (≈18 K). Physikalische Eignung prüfen. Carbon wird wegen der enthaltenen CH/DLC-EOS nicht angeboten; W und eigene Tabellen benötigen eine geprüfte Materialzuordnung und sind hier noch nicht unterstützt.",
+        "implementation_limits": "m150304 unterstützt höchstens 100 Pulspunkte und 100 Schichten insgesamt. nreduce bleibt für die Auswertung bei 1. Standardmäßig wird jeder Zeitschritt gespeichert (erhöhter Speicherbedarf); gröbere Ausgabe kann die Prüfung unvollständig machen. Das Formular ersetzt keine vollständige Challenge-Validierung.",
     }
 
 
@@ -237,12 +242,20 @@ def generate_input(design: object, installation: Path) -> str:
         )
     if points[0][1] != 0 or points[-1][1] != 0:
         raise ValueError("Der Puls muss mit Nullleistung beginnen und enden.")
-    if any(right[0] - left[0] < 0.1 - 1e-12 for left, right in pairwise(points)):
+    if any(
+        Decimal(str(right[0])) - Decimal(str(left[0])) < Decimal("0.1")
+        for left, right in pairwise(points)
+    ):
         raise ValueError(
             "Benachbarte Pulspunkte müssen mindestens 0,1 ns auseinanderliegen."
         )
     energy = sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in pairwise(points)) / 1000
-    if not math.isclose(energy, WAVELENGTHS[wavelength], rel_tol=1e-6, abs_tol=1e-9):
+    if not math.isclose(
+        energy,
+        WAVELENGTHS[wavelength],
+        rel_tol=INPUT_ENERGY_REL_TOL,
+        abs_tol=INPUT_ENERGY_ABS_TOL_MJ,
+    ):
         raise ValueError(
             f"Pulsenergie muss {WAVELENGTHS[wavelength]:g} MJ betragen; berechnet: {energy:.8g} MJ (Eingabeprüfung, relative Toleranz 10⁻⁶)."
         )
@@ -315,8 +328,8 @@ def generate_input(design: object, installation: Path) -> str:
                     "nc": cells,
                     "thick": thickness * 1e-4,
                     "r0": MATERIALS[material]["density"],
-                    "te0": 1.55e-6,
-                    "ti0": 1.55e-6,
+                    "te0": INITIAL_TEMPERATURE_EV,
+                    "ti0": INITIAL_TEMPERATURE_EV,
                     "zonpar": zoning,
                     "material": material,
                 },

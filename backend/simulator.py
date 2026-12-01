@@ -7,22 +7,17 @@ from pathlib import Path
 from threading import Event
 
 from .design import generate_input
+from .verification import execution_receipt, scalar_parameters
 
 EXAMPLES = ("2015DIR", "2015IND", "2015CPC", "2015PRE")
 
 
 def parameter(text: str, name: str) -> int:
-    """Read an integer from the general parameters namelist, ignoring comments."""
-    clean = re.sub(r"!.*", "", text)
-    block = re.search(r"&parameters\b(.*?)/", clean, re.IGNORECASE | re.DOTALL)
-    match = (
-        re.search(rf"\b{re.escape(name)}\s*=\s*([+-]?\d+)\b", block[1], re.IGNORECASE)
-        if block
-        else None
-    )
-    if not match:
-        raise ValueError(f"Parameter {name} fehlt im Block &parameters.")
-    return int(match[1])
+    """Reject fractional or duplicate integer parameters rather than truncating."""
+    value = scalar_parameters(text).get(name.lower())
+    if value is None or value != value.to_integral_value():
+        raise ValueError(f"Ganzzahliger Parameter {name} fehlt oder ist ungültig.")
+    return int(value)
 
 
 def prepare_input(payload: dict, installation: Path) -> tuple[str, str]:
@@ -57,8 +52,9 @@ def prepare_input(payload: dict, installation: Path) -> tuple[str, str]:
 
 def run_simulator(
     executable: Path, folder: Path, timeout: float, cancel: Event
-) -> None:
+) -> dict:
     """Run in an isolated directory; retain logs on failure or cancellation."""
+    receipt = execution_receipt(executable, folder / "fort.12")
     with (
         (folder / "run.log").open("w") as log,
         subprocess.Popen(
@@ -88,3 +84,5 @@ def run_simulator(
         raise RuntimeError(
             "MULTI-IFE meldet keinen normalen Abschluss; siehe Protokoll."
         )
+    after = execution_receipt(executable, folder / "fort.12")
+    return {**receipt, "artifacts_unchanged": receipt == after}

@@ -1,6 +1,6 @@
 # Marvel Fusion Hackathon
 
-We are creating an optimization platform that allows researchers to iterate fast on simulation parameters. Maximum visibility and control, AI-assisted experiment runs.
+We are creating an optimization platform that allows researchers to iterate fast on simulation parameters. Maximum visibility and control, AI-assisted experiment runs. Goal is sobol based sampling and optimization.
 
 The backend incorporates a MCP.
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+import { SobolSamplingControls } from "@/components/SobolSamplingControls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ import {
   type DesignConfiguration,
 } from "@/lib/challenge-design";
 import { simulationApi } from "@/lib/simulation-api";
+import { sampleDesigns, type SamplingRanges } from "@/lib/sobol-sampling";
 
 function FormSection({
   title,
@@ -68,7 +70,7 @@ function RadioField({
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        className="grid gap-3 sm:grid-cols-2"
+        className="grid gap-3 @sm/design:grid-cols-2"
       >
         {options.map((option) => (
           <div key={option.value} className="flex items-center gap-3">
@@ -151,18 +153,23 @@ export function ChallengeDesignForm({
   pending,
   onSubmit,
   initialDesign,
+  onDirtyChange,
   submitLabel = "Simulation starten",
 }: {
   ready: boolean;
   pending: boolean;
-  onSubmit: (design: ChallengeDesign) => Promise<void>;
+  onSubmit: (designs: ChallengeDesign[]) => Promise<void>;
   initialDesign?: ChallengeDesign;
+  onDirtyChange?: (dirty: boolean) => void;
   submitLabel?: string;
 }) {
   const [configuration, setConfiguration] = useState<DesignConfiguration | null>(null);
   const [design, setDesign] = useState<ChallengeDesign | null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [samplingEnabled, setSamplingEnabled] = useState(false);
+  const [samplingRanges, setSamplingRanges] = useState<SamplingRanges>({});
+  const [sampleCount, setSampleCount] = useState(16);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -172,7 +179,6 @@ export function ChallengeDesignForm({
       .then((configuration) => {
         if (controller.signal.aborted) return;
         setConfiguration(configuration);
-        setDesign(initialDesign ?? configuration.default_design);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -184,7 +190,15 @@ export function ChallengeDesignForm({
         }
       });
     return () => controller.abort();
-  }, [retry, initialDesign]);
+  }, [retry]);
+
+  useEffect(() => {
+    setDesign(initialDesign ?? configuration?.default_design ?? null);
+    setSamplingEnabled(false);
+    setSamplingRanges({});
+    setSampleCount(16);
+    onDirtyChange?.(false);
+  }, [initialDesign, configuration, onDirtyChange]);
 
   if (!configuration || !design) {
     return (
@@ -231,21 +245,48 @@ export function ChallengeDesignForm({
     design.numerics.dt_min_ps <= design.numerics.dt_initial_ps &&
     design.numerics.dt_initial_ps <= design.numerics.dt_max_ps;
 
+  let plannedDesigns = [design];
+  let samplingError = "";
+  if (samplingEnabled && !pulseValidation) {
+    try {
+      plannedDesigns = sampleDesigns(design, samplingRanges, sampleCount, budget);
+    } catch (error) {
+      samplingError = error instanceof Error ? error.message : "Ungültige Sobol-Konfiguration.";
+    }
+  }
+
   function update<K extends keyof ChallengeDesign>(key: K, value: ChallengeDesign[K]) {
+    if (
+      key === "ablator_layers" &&
+      Array.isArray(value) &&
+      value.length !== currentDesign.ablator_layers.length
+    ) {
+      setSamplingRanges({});
+    }
     setDesign((current) => (current ? { ...current, [key]: value } : current));
+    onDirtyChange?.(true);
   }
 
   function moveLayer(index: number, direction: number) {
     const layers = [...currentDesign.ablator_layers];
     const otherIndex = index + direction;
     [layers[index], layers[otherIndex]] = [layers[otherIndex]!, layers[index]!];
+    setSamplingRanges({});
     update("ablator_layers", layers);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pulseValidation || missingMaterials.length || !timeStepsValid || !ready || pending) return;
-    void onSubmit(currentDesign);
+    if (
+      pulseValidation ||
+      samplingError ||
+      missingMaterials.length ||
+      !timeStepsValid ||
+      !ready ||
+      pending
+    )
+      return;
+    void onSubmit(plannedDesigns);
   }
 
   return (
@@ -259,16 +300,29 @@ export function ChallengeDesignForm({
           section = section.parentElement?.closest("details") ?? null;
         }
       }}
-      className="mx-auto w-full max-w-3xl space-y-4"
+      className="@container/design mx-auto w-full max-w-3xl space-y-4"
     >
-      <div className="space-y-1 text-center">
-        <h2 className="text-lg font-semibold">Challenge-Design</h2>
-        <p className="text-sm text-muted-foreground">
-          Grundlagen festlegen und weitere Parameter nach Bedarf aufklappen.
-        </p>
-      </div>
       <fieldset disabled={pending} className="min-w-0 space-y-4">
         <legend className="sr-only">Challenge-Parameter</legend>
+        <SobolSamplingControls
+          design={design}
+          enabled={samplingEnabled}
+          ranges={samplingRanges}
+          count={sampleCount}
+          pending={pending}
+          onEnabledChange={(enabled) => {
+            setSamplingEnabled(enabled);
+            onDirtyChange?.(true);
+          }}
+          onRangesChange={(ranges) => {
+            setSamplingRanges(ranges);
+            onDirtyChange?.(true);
+          }}
+          onCountChange={(count) => {
+            setSampleCount(count);
+            onDirtyChange?.(true);
+          }}
+        />
         <FormSection
           title="1. Grundlagen"
           description={`${design.wavelength_nm} nm · ${budget.toLocaleString("de-DE")} MJ · DT-Radius ${design.fuel_radius_um.toLocaleString("de-DE")} µm`}
@@ -294,7 +348,7 @@ export function ChallengeDesignForm({
 
           <fieldset className="min-w-0 space-y-3 border-t pt-4">
             <legend className="pr-2 text-sm font-medium">Massive DT-Kugel</legend>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 @sm/design:grid-cols-2">
               <NumericField
                 id="design-fuel-radius"
                 label="DT-Radius (µm)"
@@ -406,7 +460,7 @@ export function ChallengeDesignForm({
                     disabled: !material.available,
                   }))}
               />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 @sm/design:grid-cols-2">
                 <NumericField
                   id={`layer-thickness-${index}`}
                   label="Dicke (µm)"
@@ -577,7 +631,7 @@ export function ChallengeDesignForm({
           ].map(({ title, fields }) => (
             <fieldset key={title} className="min-w-0 space-y-3">
               <legend className="mb-3 text-sm font-medium">{title}</legend>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 @sm/design:grid-cols-2">
                 {fields.map(({ key, label, integer }) => (
                   <NumericField
                     key={key}
@@ -634,6 +688,11 @@ export function ChallengeDesignForm({
             Laserpuls: {pulseValidation}
           </p>
         )}
+        {samplingError && (
+          <p role="alert" className="text-sm text-destructive">
+            Sobol-Stichprobe: {samplingError}
+          </p>
+        )}
         {!timeStepsValid && (
           <p role="alert" className="text-sm text-destructive">
             Simulationsparameter: Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.
@@ -654,10 +713,19 @@ export function ChallengeDesignForm({
           type="submit"
           className="w-full"
           disabled={
-            !ready || pending || !!pulseValidation || !!missingMaterials.length || !timeStepsValid
+            !ready ||
+            pending ||
+            !!pulseValidation ||
+            !!samplingError ||
+            !!missingMaterials.length ||
+            !timeStepsValid
           }
         >
-          {pending ? "Anfrage läuft …" : submitLabel}
+          {pending
+            ? "Anfrage läuft …"
+            : samplingEnabled
+              ? `${sampleCount} Sobol-Läufe starten`
+              : submitLabel}
         </Button>
       </div>
     </form>

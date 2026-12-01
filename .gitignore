@@ -2,36 +2,50 @@
 __pycache__/
 *.py[cod]
 .venv/
-backend/.multi-ife/
-backend/runs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local simulator installation, runs and audit extraction
+/backend/.multi-ife/
+/backend/runs/
+/.audit-multi-ife-2015/
+
+# Compiled Fortran artifacts (keep the original multi_base distribution)
+*.o
+*.mod
+*.smod
+a.out
 
 # dependencies (bun install)
-node_modules
+node_modules/
 
 # output
-out
-dist
+out/
+dist/
 *.tgz
 
 # code coverage
-coverage
+coverage/
+.coverage
+.coverage.*
+htmlcov/
 *.lcov
 
 # logs
-logs
-_.log
-report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+logs/
+*.log
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-# dotenv environment variable files
+# dotenv environment variable files (keep shareable examples)
 .env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
+.env.*
+!.env.example
+!.env.*.example
 
 # caches
 .eslintcache
-.cache
+.cache/
 *.tsbuildinfo
 
 # IntelliJ based IDEs

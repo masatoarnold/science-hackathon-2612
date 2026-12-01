@@ -13,3 +13,5 @@ Ask before doing changes, unless otherwise instructed.
 Proactively ask questions, and keep the human in the loop regularly.
 
 Writing tests is not required.
+
+The developers are mathematics student in bachelor. Explain physics concepts so that we can understand it.

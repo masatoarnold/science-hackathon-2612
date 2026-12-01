@@ -1,7 +1,7 @@
 import { ExperimentHistory } from "@/components/ExperimentHistory";
 import { ExperimentQueue } from "@/components/ExperimentQueue";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { isActive, type SimulationRun } from "@/lib/simulation-api";
+import { hasComparableCompression, isActive, type SimulationRun } from "@/lib/simulation-api";
 
 type ExperimentDashboardProps = {
   runs: SimulationRun[];
@@ -20,7 +20,9 @@ export function ExperimentDashboard({
 }: ExperimentDashboardProps) {
   const completed = runs.filter((run) => run.status === "completed");
   const compressionValues = completed.flatMap((run) =>
-    run.summary?.compression ? [run.summary.compression.value_g_cm2] : [],
+    hasComparableCompression(run.summary) && run.summary?.compression
+      ? [run.summary.compression.value_g_cm2]
+      : [],
   );
   const bestCompression = compressionValues.length ? Math.max(...compressionValues) : null;
   const metrics = [
@@ -31,7 +33,7 @@ export function ExperimentDashboard({
     },
     { label: "Abgeschlossen", value: completed.length.toLocaleString("de-DE") },
     {
-      label: "Beste DT-Kompression (ρ̄R)",
+      label: "Beste vorläufige DT-Kompression (ρ̄R)",
       value:
         bestCompression === null
           ? "—"

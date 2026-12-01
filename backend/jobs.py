@@ -101,7 +101,8 @@ class Jobs:
                 raise InterruptedError("Lauf abgebrochen.")
             folder = self.folder(run_id)
             self._update(run_id, status="running")
-            run_simulator(self.executable, folder, self.timeout, event)
+            receipt = run_simulator(self.executable, folder, self.timeout, event)
+            write_json(folder / "execution.json", receipt)
             if event.is_set():
                 raise InterruptedError("Lauf abgebrochen.")
             self._update(run_id, status="processing")
@@ -110,6 +111,12 @@ class Jobs:
                 folder / "fort.10",
                 parameter(text, "nfuel"),
                 parameter(text, "igeo") == 3,
+                input_text=text,
+                design=json.loads((folder / "design.json").read_text())
+                if (folder / "design.json").is_file()
+                else None,
+                installation=self.installation,
+                receipt=receipt,
             )
             write_json(folder / "results.json", result)
             with self.lock:

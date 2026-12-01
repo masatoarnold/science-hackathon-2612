@@ -10,8 +10,23 @@ export type RunStatus =
   | "cancelled";
 
 export type SimulationResult = {
-  final_time_s: number;
-  laser_energy_erg: number;
+  final_time_s: number | null;
+  last_output_time_s?: number;
+  laser_energy_erg: number | null;
+  absorbed_laser_energy_erg?: number | null;
+  termination?: {
+    reason: "time_limit" | "step_limit" | "unknown" | "inconsistent";
+    reached_requested_time: boolean | null;
+    final_state_saved: boolean;
+  };
+  verification?: {
+    status: "passed" | "failed" | "incomplete";
+    checks: {
+      id: string;
+      status: "passed" | "failed" | "incomplete";
+      message: string;
+    }[];
+  };
   frames: number;
   compression: {
     value_g_cm2: number;
@@ -68,6 +83,12 @@ export const simulationApi = {
         signal,
       },
     ),
+  validateDesign: (design: ChallengeDesign) =>
+    request<{ input_valid: boolean }>("/design/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ design }),
+    }),
   health: (signal?: AbortSignal) =>
     request<{ status: string; simulator_ready: boolean }>("/health", {
       signal,
@@ -104,6 +125,30 @@ export const statusLabels: Record<RunStatus, string> = {
   cancelling: "Wird abgebrochen",
   cancelled: "Abgebrochen",
 };
+
+export function hasComparableCompression(
+  result: SimulationResult | null | undefined,
+): boolean {
+  if (!result?.compression || result.verification?.status === "failed")
+    return false;
+  const requiredChecks = [
+    "generated_input",
+    "duration",
+    "termination",
+    "final_output",
+    "time_sampling",
+    "output_integrity",
+    "output_precision",
+    "stock_source",
+    "material_tables",
+    "unchanged_artifacts",
+  ];
+  return requiredChecks.every((id) =>
+    result.verification?.checks.some(
+      (check) => check.id === id && check.status === "passed",
+    ),
+  );
+}
 
 export function isActive(status: RunStatus): boolean {
   return ["queued", "running", "processing", "cancelling"].includes(status);
