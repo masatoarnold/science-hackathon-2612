@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,34 @@ import {
   type DesignConfiguration,
 } from "@/lib/challenge-design";
 import { simulationApi } from "@/lib/simulation-api";
+
+function FormSection({
+  title,
+  description,
+  children,
+  initiallyOpen = false,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  initiallyOpen?: boolean;
+}) {
+  return (
+    <details open={initiallyOpen} className="group/section min-w-0 rounded-lg border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-4 rounded-lg p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden sm:p-5">
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="block text-sm text-muted-foreground">{description}</span>
+        </span>
+        <ChevronDown
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-open/section:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="space-y-4 border-t p-4 sm:p-5">{children}</div>
+    </details>
+  );
+}
 
 type NumericFieldProps = {
   id: string;
@@ -112,7 +141,7 @@ export function ChallengeDesignForm({
 
   if (!configuration || !design) {
     return (
-      <div className="space-y-2">
+      <div className="mx-auto w-full max-w-3xl space-y-2">
         {loadError ? (
           <>
             <p role="alert" className="text-sm text-destructive">
@@ -173,92 +202,118 @@ export function ChallengeDesignForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
-      <fieldset disabled={pending} className="min-w-0 space-y-5">
-        <legend className="mb-3 text-sm font-medium">Challenge-Design</legend>
-        <div className="space-y-2">
-          <Label htmlFor="design-wavelength">Wellenlängenkategorie und feste Energie</Label>
-          <Select
-            value={String(design.wavelength_nm)}
-            onValueChange={(value) => update("wavelength_nm", Number(value))}
-            disabled={pending}
-          >
-            <SelectTrigger id="design-wavelength" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {configuration.wavelengths.map((category) => (
-                <SelectItem key={category.wavelength_nm} value={String(category.wavelength_nm)}>
-                  {category.wavelength_nm} nm · {category.energy_mj.toLocaleString("de-DE")} MJ
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            Kritische Dichte: {(1.115e21 / (design.wavelength_nm / 1000) ** 2).toExponential(4)}{" "}
-            cm⁻³ (abgeleitet).
-          </p>
-        </div>
-
-        <fieldset className="min-w-0 space-y-3 border-t pt-3">
-          <legend className="text-sm font-medium">Massive DT-Kugel</legend>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <NumericField
-              id="design-fuel-radius"
-              label="DT-Radius (µm)"
-              value={design.fuel_radius_um}
-              min={1e-6}
-              max={1e8}
-              onChange={(value) => update("fuel_radius_um", value)}
-            />
-            <NumericField
-              id="design-fuel-cells"
-              label="DT-Zellen"
-              value={design.fuel_cells}
-              integer
-              min={1}
-              max={1_000_000}
-              onChange={(value) => update("fuel_cells", value)}
-            />
-            <NumericField
-              id="design-fuel-zoning"
-              label="DT-Zonierungsfaktor (1 = gleichmäßig)"
-              value={design.fuel_zoning_ratio}
-              min={1e-6}
-              max={1e6}
-              onChange={(value) => update("fuel_zoning_ratio", value)}
-            />
+    <form
+      onSubmit={submit}
+      onInvalidCapture={(event) => {
+        // Reveal invalid inputs before the browser tries to focus them.
+        let section = (event.target as HTMLElement).closest("details");
+        while (section) {
+          section.open = true;
+          section = section.parentElement?.closest("details") ?? null;
+        }
+      }}
+      className="mx-auto w-full max-w-3xl space-y-4"
+    >
+      <div className="space-y-1 text-center">
+        <h2 className="text-lg font-semibold">Challenge-Design</h2>
+        <p className="text-sm text-muted-foreground">
+          Grundlagen festlegen und weitere Parameter nach Bedarf aufklappen.
+        </p>
+      </div>
+      <fieldset disabled={pending} className="min-w-0 space-y-4">
+        <legend className="sr-only">Challenge-Parameter</legend>
+        <FormSection
+          title="1. Grundlagen"
+          description={`${design.wavelength_nm} nm · ${budget.toLocaleString("de-DE")} MJ · DT-Radius ${design.fuel_radius_um.toLocaleString("de-DE")} µm`}
+          initiallyOpen
+        >
             <div className="space-y-2">
-              <Label htmlFor="design-fuel-material">DT-Tabellensatz</Label>
+              <Label htmlFor="design-wavelength">Wellenlängenkategorie und feste Energie</Label>
               <Select
-                value={design.fuel_material}
-                onValueChange={(value) => update("fuel_material", value)}
+                value={String(design.wavelength_nm)}
+                onValueChange={(value) => update("wavelength_nm", Number(value))}
                 disabled={pending}
               >
-                <SelectTrigger id="design-fuel-material" className="w-full">
+                <SelectTrigger id="design-wavelength" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {configuration.materials
-                    .filter((material) => material.fuel)
-                    .map((material) => (
-                      <SelectItem
-                        key={material.id}
-                        value={material.id}
-                        disabled={!material.available}
-                      >
-                        {material.label}
-                        {!material.available ? " (Tabellen fehlen)" : ""}
-                      </SelectItem>
-                    ))}
+                  {configuration.wavelengths.map((category) => (
+                    <SelectItem key={category.wavelength_nm} value={String(category.wavelength_nm)}>
+                      {category.wavelength_nm} nm · {category.energy_mj.toLocaleString("de-DE")} MJ
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">
+                Kritische Dichte: {(1.115e21 / (design.wavelength_nm / 1000) ** 2).toExponential(4)}{" "}
+                cm⁻³ (abgeleitet).
+              </p>
             </div>
-          </div>
-        </fieldset>
 
-        <fieldset className="min-w-0 space-y-3 border-t pt-3">
-          <legend className="text-sm font-medium">Ablatorschichten (von innen nach außen)</legend>
+            <fieldset className="min-w-0 space-y-3 border-t pt-4">
+              <legend className="pr-2 text-sm font-medium">Massive DT-Kugel</legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <NumericField
+                  id="design-fuel-radius"
+                  label="DT-Radius (µm)"
+                  value={design.fuel_radius_um}
+                  min={1e-6}
+                  max={1e8}
+                  onChange={(value) => update("fuel_radius_um", value)}
+                />
+                <NumericField
+                  id="design-fuel-cells"
+                  label="DT-Zellen"
+                  value={design.fuel_cells}
+                  integer
+                  min={1}
+                  max={1_000_000}
+                  onChange={(value) => update("fuel_cells", value)}
+                />
+                <NumericField
+                  id="design-fuel-zoning"
+                  label="DT-Zonierungsfaktor (1 = gleichmäßig)"
+                  value={design.fuel_zoning_ratio}
+                  min={1e-6}
+                  max={1e6}
+                  onChange={(value) => update("fuel_zoning_ratio", value)}
+                />
+                <div className="space-y-2">
+                  <Label htmlFor="design-fuel-material">DT-Tabellensatz</Label>
+                  <Select
+                    value={design.fuel_material}
+                    onValueChange={(value) => update("fuel_material", value)}
+                    disabled={pending}
+                  >
+                    <SelectTrigger id="design-fuel-material" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {configuration.materials
+                        .filter((material) => material.fuel)
+                        .map((material) => (
+                          <SelectItem
+                            key={material.id}
+                            value={material.id}
+                            disabled={!material.available}
+                          >
+                            {material.label}
+                            {!material.available ? " (Tabellen fehlen)" : ""}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </fieldset>
+        </FormSection>
+
+        <FormSection
+          title="2. Materialschichten"
+          description={`${design.ablator_layers.length} Ablatorschichten · Außenradius ${outerRadius.toLocaleString("de-DE", { maximumFractionDigits: 4 })} µm`}
+        >
+          <p className="text-sm text-muted-foreground">Ablatorschichten von innen nach außen.</p>
           {design.ablator_layers.length === 0 && (
             <p className="text-sm text-muted-foreground">Kein Ablator: reine DT-Kugel.</p>
           )}
@@ -401,10 +456,12 @@ export function ChallengeDesignForm({
             Außenradius R₀: {outerRadius.toLocaleString("de-DE", { maximumFractionDigits: 4 })} µm
             (DT-Radius + Schichtdicken).
           </p>
-        </fieldset>
+        </FormSection>
 
-        <fieldset className="min-w-0 space-y-3 border-t pt-3">
-          <legend className="text-sm font-medium">Laserpuls</legend>
+        <FormSection
+          title="3. Laserpuls"
+          description={`${design.pulse.length} Pulspunkte · Energie ${Number.isFinite(energy) ? energy.toLocaleString("de-DE", { maximumFractionDigits: 4 }) : "—"} / ${budget.toLocaleString("de-DE")} MJ`}
+        >
           <p className="text-sm text-muted-foreground">
             Lineare Interpolation; Pausen durch aufeinanderfolgende Nullleistungspunkte. Mehrere
             Pulse sind möglich.
@@ -490,58 +547,57 @@ export function ChallengeDesignForm({
               : "—"}{" "}
             MJ / Ziel: {budget.toLocaleString("de-DE")} MJ
           </p>
-          {pulseValidation && (
-            <p role="alert" className="text-sm text-destructive">
-              {pulseValidation}
-            </p>
-          )}
-        </fieldset>
+        </FormSection>
 
-        <details className="space-y-3 border-t pt-3">
-          <summary className="cursor-pointer text-sm font-medium">
-            Numerik und Ausgabe (frei wählbar)
-          </summary>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {numericalFields.map(({ key, label, integer }) => (
-              <NumericField
-                key={key}
-                id={`numerics-${key}`}
-                label={label}
-                integer={integer}
-                value={design.numerics[key]}
-                min={configuration.numerical_limits[key][0]}
-                max={configuration.numerical_limits[key][1]}
-                onChange={(value) => update("numerics", { ...design.numerics, [key]: value })}
-              />
-            ))}
-          </div>
+        <FormSection
+          title="4. Simulationsparameter"
+          description="Zeitschritte, Rechenschritte und Ausgabeintervalle (frei wählbar)"
+        >
+          {[
+            { title: "Zeitintegration", fields: numericalFields.slice(0, 5) },
+            { title: "Ergebnisausgabe", fields: numericalFields.slice(5, 7) },
+            { title: "Protokollausgabe", fields: numericalFields.slice(7) },
+          ].map(({ title, fields }) => (
+            <fieldset key={title} className="min-w-0 space-y-3">
+              <legend className="mb-3 text-sm font-medium">{title}</legend>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {fields.map(({ key, label, integer }) => (
+                  <NumericField
+                    key={key}
+                    id={`numerics-${key}`}
+                    label={label}
+                    integer={integer}
+                    value={design.numerics[key]}
+                    min={configuration.numerical_limits[key][0]}
+                    max={configuration.numerical_limits[key][1]}
+                    onChange={(value) => update("numerics", { ...design.numerics, [key]: value })}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ))}
           <p className="text-xs text-muted-foreground">
             Ausgabe erfolgt beim Zeit- oder Schrittintervall, je nachdem, was zuerst erreicht wird.
             Die maximale Schrittzahl kann einen Lauf vor 100 ns beenden; Abschlusszeit im Protokoll
             prüfen.
           </p>
-          {!timeStepsValid && (
-            <p role="alert" className="text-sm text-destructive">
-              Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.
-            </p>
-          )}
-        </details>
+        </FormSection>
       </fieldset>
 
-      <details className="space-y-3 border-t pt-3">
-        <summary className="cursor-pointer text-sm font-medium">
-          Feste Challenge-Vorgaben (nicht editierbar)
-        </summary>
+      <FormSection
+        title="Challenge-Vorgaben"
+        description="Feste Rahmenbedingungen (nicht editierbar)"
+      >
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           {configuration.fixed_constraints.map((constraint) => (
             <li key={constraint}>{constraint}</li>
           ))}
         </ul>
-      </details>
-      <details className="space-y-3">
-        <summary className="cursor-pointer text-sm font-medium">
-          Materialannahmen und technische Grenzen
-        </summary>
+      </FormSection>
+      <FormSection
+        title="Materialannahmen und technische Grenzen"
+        description="Materialtabellen, Dichten und Ressourcenlimits"
+      >
         <p className="text-sm text-muted-foreground">{configuration.preset_note}</p>
         <ul className="list-disc space-y-2 pl-5 text-xs text-muted-foreground">
           {configuration.materials.map((material) => (
@@ -554,25 +610,39 @@ export function ChallengeDesignForm({
         <p className="text-sm text-muted-foreground">
           {configuration.implementation_limits} Lokales Ressourcenlimit: 1.000.000 Zellen insgesamt.
         </p>
-      </details>
-      {missingMaterials.length > 0 && (
-        <p role="alert" className="text-sm text-destructive">
-          Materialtabellen fehlen: {missingMaterials.map((material) => material.label).join(", ")}.
-        </p>
-      )}
-      <p className="text-sm text-muted-foreground">
-        Startwerte sind nicht optimiert. Der Backend-Generator prüft Eingaberegeln und setzt feste
-        Einstellungen; die physikalische Eignung und die Werte aus dem tatsächlichen Scoring-Lauf
-        sind damit nicht zertifiziert.
-      </p>
-      <Button
-        type="submit"
-        disabled={
-          !ready || pending || !!pulseValidation || !!missingMaterials.length || !timeStepsValid
-        }
-      >
-        {pending ? "Anfrage läuft …" : "Simulation starten"}
-      </Button>
+      </FormSection>
+      <div className="space-y-4 rounded-lg border bg-muted/30 p-4 sm:p-5">
+          {pulseValidation && (
+            <p role="alert" className="text-sm text-destructive">
+              Laserpuls: {pulseValidation}
+            </p>
+          )}
+          {!timeStepsValid && (
+            <p role="alert" className="text-sm text-destructive">
+              Simulationsparameter: Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.
+            </p>
+          )}
+          {missingMaterials.length > 0 && (
+            <p role="alert" className="text-sm text-destructive">
+              Materialtabellen fehlen: {missingMaterials.map((material) => material.label).join(", ")}
+              .
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Startwerte sind nicht optimiert. Der Backend-Generator prüft Eingaberegeln und setzt feste
+            Einstellungen; die physikalische Eignung und die Werte aus dem tatsächlichen Scoring-Lauf
+            sind damit nicht zertifiziert.
+          </p>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={
+              !ready || pending || !!pulseValidation || !!missingMaterials.length || !timeStepsValid
+            }
+          >
+            {pending ? "Anfrage läuft …" : "Simulation starten"}
+          </Button>
+      </div>
     </form>
   );
 }
