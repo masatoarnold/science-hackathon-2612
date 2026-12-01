@@ -158,7 +158,7 @@ def configuration(installation: Path) -> dict:
 
 def object_fields(value: object, expected: set[str], label: str) -> dict:
     if not isinstance(value, dict) or set(value) != expected:
-        raise ValueError(f"{label}: erwartete Felder: {', '.join(sorted(expected))}.")
+        raise ValueError(f"{label}: expected fields: {', '.join(sorted(expected))}.")
     return value
 
 
@@ -166,7 +166,7 @@ def number(
     value: object, label: str, minimum: float, maximum: float, integer: bool = False
 ) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{label}: Zahl erwartet.")  # noqa: TRY004 -- JSON validation must return HTTP 400.
+        raise ValueError(f"{label}: expected a number.")  # noqa: TRY004 -- JSON validation must return HTTP 400.
     try:
         finite = math.isfinite(value)
     except OverflowError:
@@ -177,80 +177,76 @@ def number(
         or (integer and int(value) != value)
     ):
         raise ValueError(
-            f"{label}: {'ganze ' if integer else ''}Zahl zwischen {minimum:g} und {maximum:g} erwartet."
+            f"{label}: expected a {'whole ' if integer else ''}number between {minimum:g} and {maximum:g}."
         )
     return value
 
 
 def generate_input(design: object, installation: Path) -> str:
     design = object_fields(design, set(default_design()), "Design")
-    wavelength = number(design["wavelength_nm"], "Wellenlänge", 351, 1053, integer=True)
+    wavelength = number(design["wavelength_nm"], "Wavelength", 351, 1053, integer=True)
     if wavelength not in WAVELENGTHS:
-        raise ValueError("Wellenlänge muss 351, 527 oder 1053 nm sein.")
-    radius = number(design["fuel_radius_um"], "DT-Radius (µm)", 1e-6, 1e8)
-    fuel_cells = number(design["fuel_cells"], "DT-Zellen", 1, 1_000_000, integer=True)
-    fuel_zoning = number(design["fuel_zoning_ratio"], "DT-Zonierung", 1e-6, 1e6)
+        raise ValueError("Wavelength must be 351, 527, or 1053 nm.")
+    radius = number(design["fuel_radius_um"], "DT radius (µm)", 1e-6, 1e8)
+    fuel_cells = number(design["fuel_cells"], "DT cells", 1, 1_000_000, integer=True)
+    fuel_zoning = number(design["fuel_zoning_ratio"], "DT zoning", 1e-6, 1e6)
     fuel_material = design["fuel_material"]
     if not isinstance(fuel_material, str) or fuel_material not in {"DT", "DT20keV"}:
-        raise ValueError("Brennstoff muss DT oder DT20keV sein.")
+        raise ValueError("Fuel must be DT or DT20keV.")
 
     layers = design["ablator_layers"]
     if not isinstance(layers, list) or len(layers) > 99:
-        raise ValueError("Höchstens 99 Ablatorschichten sind mit m150304 möglich.")
+        raise ValueError("m150304 supports at most 99 ablator layers.")
     used_materials = [fuel_material]
     layer_values = [(fuel_material, radius, fuel_cells, fuel_zoning)]
     for index, layer in enumerate(layers, 1):
         layer = object_fields(
             layer,
             {"material", "thickness_um", "cells", "zoning_ratio"},
-            f"Schicht {index}",
+            f"Layer {index}",
         )
         material = layer["material"]
         if not isinstance(material, str) or material not in {"Al", "Be"}:
             raise ValueError(
-                "Ablator: nur die geprüften Tabellenzuordnungen Al und Be sind implementiert; CH/HDC sind verboten."
+                "Ablator: only the verified Al and Be table mappings are implemented; CH/HDC are prohibited."
             )
         thickness = number(
-            layer["thickness_um"], f"Schicht {index}: Dicke (µm)", 1e-6, 1e8
+            layer["thickness_um"], f"Layer {index}: thickness (µm)", 1e-6, 1e8
         )
         cells = number(
-            layer["cells"], f"Schicht {index}: Zellen", 1, 1_000_000, integer=True
+            layer["cells"], f"Layer {index}: cells", 1, 1_000_000, integer=True
         )
-        zoning = number(layer["zoning_ratio"], f"Schicht {index}: Zonierung", 1e-6, 1e6)
+        zoning = number(layer["zoning_ratio"], f"Layer {index}: zoning", 1e-6, 1e6)
         layer_values.append((material, thickness, cells, zoning))
         radius += thickness
         if material not in used_materials:
             used_materials.append(material)
     if sum(layer[2] for layer in layer_values) > 1_000_000:
-        raise ValueError(
-            "Lokales Ressourcenlimit: höchstens 1.000.000 Zellen insgesamt."
-        )
+        raise ValueError("Local resource limit: at most 1,000,000 total cells.")
     for key in used_materials:
         for file, _ in MATERIALS[key]["tables"].values():
             if not (installation / "tables" / file).is_file():
-                raise ValueError(f"Materialtabelle fehlt: tables/{file}.")
+                raise ValueError(f"Material table missing: tables/{file}.")
 
     pulse = design["pulse"]
     if not isinstance(pulse, list) or not 2 <= len(pulse) <= 100:
-        raise ValueError("Pulstabelle benötigt 2 bis 100 Punkte (m150304-Limit).")
+        raise ValueError("Pulse table requires 2 to 100 points (m150304 limit).")
     points = []
     for point in pulse:
-        point = object_fields(point, {"time_ns", "power_tw"}, "Pulspunkt")
+        point = object_fields(point, {"time_ns", "power_tw"}, "Pulse point")
         points.append(
             (
-                number(point["time_ns"], "Pulszeit (ns)", 0, 15),
-                number(point["power_tw"], "Leistung (TW)", 0, 330),
+                number(point["time_ns"], "Pulse time (ns)", 0, 15),
+                number(point["power_tw"], "Power (TW)", 0, 330),
             )
         )
     if points[0][1] != 0 or points[-1][1] != 0:
-        raise ValueError("Der Puls muss mit Nullleistung beginnen und enden.")
+        raise ValueError("The pulse must start and end at zero power.")
     if any(
         Decimal(str(right[0])) - Decimal(str(left[0])) < Decimal("0.1")
         for left, right in pairwise(points)
     ):
-        raise ValueError(
-            "Benachbarte Pulspunkte müssen mindestens 0,1 ns auseinanderliegen."
-        )
+        raise ValueError("Adjacent pulse points must be at least 0.1 ns apart.")
     energy = sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in pairwise(points)) / 1000
     if not math.isclose(
         energy,
@@ -259,14 +255,14 @@ def generate_input(design: object, installation: Path) -> str:
         abs_tol=INPUT_ENERGY_ABS_TOL_MJ,
     ):
         raise ValueError(
-            f"Pulsenergie muss {WAVELENGTHS[wavelength]:g} MJ betragen; berechnet: {energy:.8g} MJ (Eingabeprüfung, relative Toleranz 10⁻⁶)."
+            f"Pulse energy must be {WAVELENGTHS[wavelength]:g} MJ; calculated: {energy:.8g} MJ (input check, relative tolerance 10⁻⁶)."
         )
 
-    numerics = object_fields(design["numerics"], set(NUMERICAL_LIMITS), "Numerik")
+    numerics = object_fields(design["numerics"], set(NUMERICAL_LIMITS), "Numerics")
     for name, (minimum, maximum) in NUMERICAL_LIMITS.items():
         number(numerics[name], name, minimum, maximum, name in INTEGER_SETTINGS)
     if not numerics["dt_min_ps"] <= numerics["dt_initial_ps"] <= numerics["dt_max_ps"]:
-        raise ValueError("Zeitschritte müssen dt_min ≤ dt_initial ≤ dt_max erfüllen.")
+        raise ValueError("Timesteps must satisfy dt_min ≤ dt_initial ≤ dt_max.")
 
     def block(name: str, values: dict) -> str:
         lines = [f"&{name}"]

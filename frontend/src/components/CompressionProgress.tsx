@@ -170,7 +170,7 @@ export function CompressionProgress({
               </text>
             ))}
             <text x="315" y="266" textAnchor="middle" fill="currentColor" fontSize="12">
-              Laufnummer
+              Run number
             </text>
             <path
               d={bestPath}
@@ -228,7 +228,7 @@ export function CompressionProgress({
           </div>
           <details className="text-xs">
             <summary className="cursor-pointer text-muted-foreground">
-              Graph als Wertetabelle
+              View chart as a data table
             </summary>
             <div className="mt-2 max-h-48 overflow-auto">
               <table className="w-full text-left tabular-nums">
@@ -279,7 +279,7 @@ export function CompressionProgress({
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Provisional local values, not official scores. Die Bestwertlinie umfasst alle angezeigten
+        Provisional local values, not official scores. The best-value line includes all displayed
         runs regardless of verification status.
       </p>
     </section>
