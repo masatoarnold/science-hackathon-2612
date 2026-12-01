@@ -70,7 +70,7 @@ function numberParameter(
     apply,
     integer,
     disabledReason:
-      min === max ? "Keine freie Auswahl innerhalb der Vorgaben." : undefined,
+      min === max ? "No free choice within the constraints." : undefined,
   };
 }
 
@@ -97,7 +97,7 @@ export function samplingParameters(
   const parameters: SamplingParameter[] = [
     {
       id: "wavelength_nm",
-      label: "Wellenlängenkategorie",
+      label: "Wavelength category",
       group: "Grundlagen",
       kind: "choices",
       value: design.wavelength_nm,
@@ -111,7 +111,7 @@ export function samplingParameters(
     },
     numberParameter(
       "fuel_radius_um",
-      "DT-Radius (µm)",
+      "DT radius (µm)",
       "Grundlagen",
       design.fuel_radius_um,
       [1e-6, 1e8],
@@ -121,7 +121,7 @@ export function samplingParameters(
     ),
     {
       id: "fuel_material",
-      label: "DT-Tabellensatz",
+      label: "DT table set",
       group: "Grundlagen",
       kind: "choices",
       value: design.fuel_material,
@@ -132,7 +132,7 @@ export function samplingParameters(
     },
     numberParameter(
       "fuel_cells",
-      "DT-Zellen",
+      "DT cells",
       "Grundlagen",
       design.fuel_cells,
       [1, 1_000_000],
@@ -143,7 +143,7 @@ export function samplingParameters(
     ),
     numberParameter(
       "fuel_zoning_ratio",
-      "DT-Zonierungsfaktor",
+      "DT zoning ratio",
       "Grundlagen",
       design.fuel_zoning_ratio,
       [1e-6, 1e6],
@@ -154,7 +154,7 @@ export function samplingParameters(
     {
       ...numberParameter(
         "layer_count",
-        "Anzahl aktiver Ablatorschichten",
+        "Number of active ablator layers",
         "Schichtaufbau",
         design.ablator_layers.length,
         [0, design.ablator_layers.length],
@@ -167,20 +167,20 @@ export function samplingParameters(
     },
     {
       id: "layer_order",
-      label: "Schichtreihenfolge",
+      label: "Layer order",
       group: "Schichtaufbau",
       kind: "order",
-      value: "Formularreihenfolge (innen → außen)",
+      value: "Form order (inside → outside)",
       disabledReason:
         design.ablator_layers.length < 2
-          ? "Mindestens zwei Schichten im Formular anlegen."
+          ? "Create at least two layers in the form."
           : undefined,
       apply: reorderLayers,
     },
   ];
 
   design.ablator_layers.forEach((layer, index) => {
-    const prefix = `Schicht ${index + 1}`;
+    const prefix = `Layer ${index + 1}`;
     parameters.push(
       {
         id: `ablator_material_${index}`,
@@ -195,7 +195,7 @@ export function samplingParameters(
       },
       numberParameter(
         `ablator_thickness_${index}`,
-        `${prefix}: Dicke (µm)`,
+        `${prefix}: thickness (µm)`,
         "Ablatorschichten",
         layer.thickness_um,
         [1e-6, 1e8],
@@ -205,7 +205,7 @@ export function samplingParameters(
       ),
       numberParameter(
         `ablator_cells_${index}`,
-        `${prefix}: Zellen`,
+        `${prefix}: cells`,
         "Ablatorschichten",
         layer.cells,
         [1, 1_000_000],
@@ -216,7 +216,7 @@ export function samplingParameters(
       ),
       numberParameter(
         `ablator_zoning_${index}`,
-        `${prefix}: Zonierungsfaktor`,
+        `${prefix}: zoning ratio`,
         "Ablatorschichten",
         layer.zoning_ratio,
         [1e-6, 1e6],
@@ -230,7 +230,7 @@ export function samplingParameters(
   parameters.push({
     ...numberParameter(
       "pulse_count",
-      "Anzahl aktiver Pulspunkte",
+      "Number of active pulse points",
       "Laserpuls",
       design.pulse.length,
       [2, design.pulse.length],
@@ -252,7 +252,7 @@ export function samplingParameters(
     parameters.push(
       numberParameter(
         `pulse_time_${index}`,
-        `Pulspunkt ${index + 1}: Zeit (ns)`,
+        `Pulse point ${index + 1}: time (ns)`,
         "Laserpuls",
         point.time_ns,
         [0, 15],
@@ -263,7 +263,7 @@ export function samplingParameters(
       {
         ...numberParameter(
           `pulse_power_${index}`,
-          `Pulspunkt ${index + 1}: Leistung (TW)`,
+          `Pulse point ${index + 1}: power (TW)`,
           "Laserpuls",
           point.power_tw,
           [0, endpoint ? 0 : 330],
@@ -272,7 +272,7 @@ export function samplingParameters(
           },
         ),
         disabledReason: endpoint
-          ? "Challenge-Vorgabe: Nullleistung am Pulsanfang und -ende."
+          ? "Challenge requirement: zero power at the pulse start and end."
           : undefined,
       },
     );
@@ -283,7 +283,7 @@ export function samplingParameters(
       numberParameter(
         `numerics_${key}`,
         label,
-        "Simulationsparameter",
+        "Simulation settings",
         design.numerics[key],
         configuration.numerical_limits[key],
         (sampled, value) => {
@@ -304,13 +304,13 @@ export function samplingParameters(
       return {
         ...parameter,
         disabledReason:
-          "Numerische Einstellung: bei Sobol fixiert; im Formular manuell änderbar.",
+          "Numerical setting: fixed during Sobol sampling; editable manually in the form.",
       };
     }
     return parameter.kind === "choices" && parameter.options.length < 2
       ? {
           ...parameter,
-          disabledReason: "Weniger als zwei verfügbare Optionen.",
+          disabledReason: "Fewer than two available options.",
         }
       : parameter;
   });
@@ -362,11 +362,11 @@ export function sobolPoints(dimensions: number, count: number): number[][] {
     dimensions > SOBOL_DIRECTIONS.length
   ) {
     throw new Error(
-      `1 bis ${SOBOL_DIRECTIONS.length} dynamische Parameter auswählen oder Einzellauf wählen.`,
+      `Select 1 to ${SOBOL_DIRECTIONS.length} variable parameters or choose a single run.`,
     );
   }
   if (!SOBOL_SAMPLE_COUNTS.some((allowed) => allowed === count)) {
-    throw new Error("Sobol-Stichprobe: 4, 8, 16 oder 32 Läufe wählen.");
+    throw new Error("Sobol sample: select 4, 8, 16, or 32 runs.");
   }
   const state = Array<number>(dimensions).fill(0);
   return Array.from({ length: count }, (_, index) => {
@@ -396,19 +396,19 @@ function validateRange(parameter: SamplingParameter, range: SamplingRange) {
       range.min >= range.max
     ) {
       throw new Error(
-        `${parameter.label}: endliche Grenzen mit Minimum < Maximum eingeben.`,
+        `${parameter.label}: enter finite bounds with minimum < maximum.`,
       );
     }
     if (range.min < parameter.min || range.max > parameter.max) {
       throw new Error(
-        `${parameter.label}: Bereich muss zwischen ${parameter.min.toLocaleString("de-DE")} und ${parameter.max.toLocaleString("de-DE")} liegen.`,
+        `${parameter.label}: the range must lie between ${parameter.min.toLocaleString("en-US")} and ${parameter.max.toLocaleString("en-US")}.`,
       );
     }
     if (
       parameter.integer &&
       (!Number.isInteger(range.min) || !Number.isInteger(range.max))
     ) {
-      throw new Error(`${parameter.label}: ganzzahlige Grenzen eingeben.`);
+      throw new Error(`${parameter.label}: enter integer bounds.`);
     }
   } else if (parameter.kind === "choices" && range.kind === "choices") {
     if (
@@ -419,11 +419,11 @@ function validateRange(parameter: SamplingParameter, range: SamplingRange) {
       )
     ) {
       throw new Error(
-        `${parameter.label}: mindestens zwei verschiedene verfügbare Optionen wählen.`,
+        `${parameter.label}: select at least two distinct available options.`,
       );
     }
   } else if (parameter.kind !== "order" || range.kind !== "order") {
-    throw new Error(`${parameter.label}: Parameterauswahl erneuern.`);
+    throw new Error(`${parameter.label}: reselect the parameter.`);
   }
 }
 
@@ -432,7 +432,7 @@ export function validateSample(
   configuration: DesignConfiguration,
 ) {
   if (design.ablator_layers.length > 99)
-    throw new Error("Höchstens 99 Ablatorschichten möglich.");
+    throw new Error("A maximum of 99 ablator layers is supported.");
   for (const parameter of samplingParameters(design, configuration)) {
     if (
       parameter.kind === "number" &&
@@ -441,16 +441,14 @@ export function validateSample(
         parameter.value > parameter.max ||
         (parameter.integer && !Number.isInteger(parameter.value)))
     ) {
-      throw new Error(
-        `${parameter.label}: Wert außerhalb der erlaubten Grenzen.`,
-      );
+      throw new Error(`${parameter.label}: value outside the allowed bounds.`);
     }
     if (
       parameter.kind === "choices" &&
       !parameter.options.some((option) => option.value === parameter.value)
     ) {
       throw new Error(
-        `${parameter.label}: ungültige Auswahl oder Materialtabellen fehlen.`,
+        `${parameter.label}: invalid selection or missing material tables.`,
       );
     }
   }
@@ -460,14 +458,14 @@ export function validateSample(
     1_000_000
   ) {
     throw new Error(
-      "Lokales Ressourcenlimit: höchstens 1.000.000 Zellen insgesamt.",
+      "Local resource limit: a maximum of 1,000,000 cells in total.",
     );
   }
   if (!(
     design.numerics.dt_min_ps <= design.numerics.dt_initial_ps &&
     design.numerics.dt_initial_ps <= design.numerics.dt_max_ps
   )) {
-    throw new Error("Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.");
+    throw new Error("Timesteps must satisfy minimum ≤ initial ≤ maximum.");
   }
   const energyMj = configuration.wavelengths.find(
     (category) => category.wavelength_nm === design.wavelength_nm,
@@ -541,7 +539,7 @@ export function sampleDesigns(
   const selected = Object.entries(ranges).map(([id, range]) => {
     const parameter = parameters.find((candidate) => candidate.id === id);
     if (!parameter)
-      throw new Error("Parameterauswahl nach Strukturänderungen erneuern.");
+      throw new Error("Reselect parameters after structural changes.");
     validateRange(parameter, range);
     return { parameter, range };
   });
@@ -550,7 +548,7 @@ export function sampleDesigns(
     sampleIndex !== undefined &&
     (!Number.isInteger(sampleIndex) || sampleIndex < 0 || sampleIndex >= count)
   ) {
-    throw new Error("Ungültiger Sobol-Stichprobenindex.");
+    throw new Error("Invalid Sobol sample index.");
   }
   const indexedPoints = points.map((point, index) => ({ point, index }));
   return (
@@ -608,7 +606,7 @@ export function sampleDesigns(
       validateSample(sampled, configuration);
     } catch (error) {
       throw new Error(
-        `Stichprobe ${index + 1}: ${error instanceof Error ? error.message : "Ungültiges Design."}`,
+        `Sample ${index + 1}: ${error instanceof Error ? error.message : "Invalid design."}`,
       );
     }
     return sampled;

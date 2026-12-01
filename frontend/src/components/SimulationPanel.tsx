@@ -100,9 +100,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setConfigurationError(
-            error instanceof Error
-              ? error.message
-              : "Design-Konfiguration konnte nicht geladen werden.",
+            error instanceof Error ? error.message : "Could not load the design configuration.",
           );
         }
       });
@@ -142,9 +140,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       } catch (error) {
         if (controller.signal.aborted) return;
         setReady(null);
-        setConnectionError(
-          error instanceof Error ? error.message : "Aktualisierung fehlgeschlagen.",
-        );
+        setConnectionError(error instanceof Error ? error.message : "Refresh failed.");
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -178,8 +174,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
           if (controller.signal.aborted) return;
           setDesignErrors((current) => ({
             ...current,
-            [id]:
-              error instanceof Error ? error.message : "Parameter konnten nicht geladen werden.",
+            [id]: error instanceof Error ? error.message : "Could not load parameters.",
           }));
         });
     }
@@ -205,7 +200,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
     if (!design || pending) return;
     if (
       draftIsDirty &&
-      !window.confirm("Ungestartete Parameteränderungen durch die Parameter dieses Laufs ersetzen?")
+      !window.confirm("Replace unsubmitted parameter changes with this run’s parameters?")
     )
       return;
     setDraftSource({ design: structuredClone(design), runId: run.id });
@@ -296,12 +291,12 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       for (let index = 0; index < count; index++) {
         controller.signal.throwIfAborted();
         let nextDesign = design;
-        let source = "Formularwerte";
+        let source = "Form values";
         if (sampling) {
-          setSubmissionStatus(`Lauf ${index + 1}/${count}: beste Vorlage suchen …`);
+          setSubmissionStatus(`Run ${index + 1}/${count}: finding the best template …`);
           const history = await simulationApi.list(controller.signal);
           if (history.runs.filter((run) => isActive(run.status)).length >= 32) {
-            throw new Error("Warteschlange voll; aktive Läufe abwarten.");
+            throw new Error("Queue full; wait for active runs to finish.");
           }
           const best = await bestPreviousDesign(history.runs, design, sampling, controller.signal);
           const ranges = best
@@ -309,8 +304,8 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             : sampling.ranges;
           // Fixed fields always come from the form, not a previous run.
           nextDesign = sampleDesigns(design, ranges, count, sampling.configuration, index)[0]!;
-          source = best ? `Bestwert aus Lauf ${best.runId.slice(0, 8)}` : source;
-          setSubmissionStatus(`Lauf ${index + 1}/${count}: Eingabeprüfung · ${source} …`);
+          source = best ? `Best result from run ${best.runId.slice(0, 8)}` : source;
+          setSubmissionStatus(`Run ${index + 1}/${count}: validating input · ${source} …`);
           await simulationApi.validateDesign(nextDesign, controller.signal);
         }
         controller.signal.throwIfAborted();
@@ -322,7 +317,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
         setWavelength(design.wavelength_nm);
         selectRun(run.id);
         if (!sampling) break;
-        setSubmissionStatus(`Lauf ${index + 1}/${count} läuft · ${source}. Warte auf Ergebnis …`);
+        setSubmissionStatus(`Run ${index + 1}/${count} running · ${source}. Waiting for results …`);
         while (isActive(run.status)) {
           await new Promise((resolve) => setTimeout(resolve, 1000));
           controller.signal.throwIfAborted();
@@ -331,25 +326,25 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
         }
         if (run.status !== "completed") {
           throw new Error(
-            `Lauf ${run.id.slice(0, 8)} nicht abgeschlossen. ${run.error ?? "Lauffolge beendet."}`,
+            `Run ${run.id.slice(0, 8)} did not complete. ${run.error ?? "Run sequence stopped."}`,
           );
         }
       }
       controller.signal.throwIfAborted();
       setSubmissionStatus(
-        sampling ? `${submitted}/${count} adaptive Läufe abgeschlossen.` : "1 Lauf eingereiht.",
+        sampling ? `${submitted}/${count} adaptive runs completed.` : "1 run queued.",
       );
     } catch (error) {
       if (controller.signal.aborted) {
         setSubmissionStatus(
-          `Optimierung gestoppt · ${submitted}/${count} Läufe gestartet. Ein aktiver Backend-Lauf läuft weiter.`,
+          `Optimization stopped · ${submitted}/${count} runs started. Any active backend run continues.`,
         );
       } else {
-        const message = error instanceof Error ? error.message : "Start fehlgeschlagen.";
+        const message = error instanceof Error ? error.message : "Start failed.";
         setSubmissionStatus("");
         setActionError(
           submitting
-            ? `${submitted}/${count} Läufe bestätigt. ${message} Keine weiteren automatischen Starts. Bereits eingereihte Läufe bleiben erhalten. Bei Verbindungsfehlern vor erneutem Start den Laufverlauf prüfen.`
+            ? `${submitted}/${count} runs confirmed. ${message} No further automatic starts. Already queued runs are preserved. After a connection error, check run history before starting again.`
             : message,
         );
       }
@@ -374,36 +369,34 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       const available = Math.max(0, 32 - latest.filter((run) => isActive(run.status)).length);
       if (planned.length > available) {
         throw new Error(
-          `Nur ${available} freie Plätze in der Warteschlange. Weniger Parameter wählen oder aktive Läufe abwarten.`,
+          `Only ${available} queue slots available. Select fewer parameters or wait for active runs to finish.`,
         );
       }
       for (const [index, design] of planned.entries()) {
-        setSubmissionStatus(`Verfeinerung · Eingabeprüfung ${index + 1}/${planned.length} …`);
+        setSubmissionStatus(`Refinement · validating input ${index + 1}/${planned.length} …`);
         try {
           await simulationApi.validateDesign(design, controller.signal);
         } catch (error) {
           throw new Error(
-            `Punkt ${index + 1}: ${error instanceof Error ? error.message : "Eingabeprüfung fehlgeschlagen."}`,
+            `Point ${index + 1}: ${error instanceof Error ? error.message : "Input validation failed."}`,
           );
         }
       }
       for (const design of planned) {
         controller.signal.throwIfAborted();
         posting = true;
-        setSubmissionStatus(`Verfeinerung · ${submitted}/${planned.length} Läufe eingereiht …`);
+        setSubmissionStatus(`Refinement · ${submitted}/${planned.length} runs queued …`);
         await queueDesign(design);
         submitted++;
       }
-      setSubmissionStatus(
-        `Verfeinerung · ${submitted} ${submitted === 1 ? "Lauf" : "Läufe"} eingereiht.`,
-      );
+      setSubmissionStatus(`Refinement · ${submitted} ${submitted === 1 ? "run" : "runs"} queued.`);
     } catch (error) {
       if (controller.signal.aborted) return;
-      const message = error instanceof Error ? error.message : "Start fehlgeschlagen.";
+      const message = error instanceof Error ? error.message : "Start failed.";
       setSubmissionStatus("");
       setActionError(
         posting
-          ? `${submitted}/${planned.length} Läufe bestätigt. ${message} Vor einem erneuten Start den Laufverlauf prüfen.`
+          ? `${submitted}/${planned.length} runs confirmed. ${message} Check run history before starting again.`
           : message,
       );
     } finally {
@@ -421,11 +414,9 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       const run = await simulationApi.startScoring(id);
       rememberRun(run);
       selectRun(run.id);
-      setSubmissionStatus("Lokaler Scoring-Lauf eingereiht.");
+      setSubmissionStatus("Local scoring run queued.");
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : "Scoring-Lauf konnte nicht gestartet werden.",
-      );
+      setActionError(error instanceof Error ? error.message : "Could not start the scoring run.");
     } finally {
       setPending(false);
     }
@@ -439,7 +430,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       runRevision.current += 1;
       setRuns((current) => current.map((saved) => (saved.id === run.id ? run : saved)));
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Abbruch fehlgeschlagen.");
+      setActionError(error instanceof Error ? error.message : "Cancellation failed.");
     } finally {
       setPending(false);
     }
@@ -464,11 +455,11 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       dashboard={dashboard}
       id="details-pane"
       labelledBy="run-details-title"
-      title="Laufdetails"
+      title="Run details"
       description={
         selected
-          ? `Lauf ${chronologicalRuns.findIndex((run) => run.id === selected.id) + 1} · Ergebnisse, Parameterübernahme, Abbruch und Protokoll.`
-          : "Zuerst einen Lauf im Graphen oder Laufverlauf auswählen."
+          ? `Run ${chronologicalRuns.findIndex((run) => run.id === selected.id) + 1} · results, parameter reuse, cancellation, and log.`
+          : "First select a run in the chart or run history."
       }
       open={showDetails}
       disabled={!selected}
@@ -509,37 +500,37 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {dashboard ? "DT-Kompression · Dashboard" : "DT-Kompression"}
+            {dashboard ? "DT compression · Dashboard" : "DT compression"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Parameter variieren. Läufe vergleichen. ρ̄R maximieren.
+            Vary parameters. Compare runs. Maximize ρ̄R.
           </p>
         </div>
         <div className="space-y-2 text-sm sm:text-right">
-          <nav aria-label="Ansicht">
+          <nav aria-label="View">
             <Button asChild variant="outline" size="sm">
               <a href={dashboard ? "/" : "/dashboard"}>
-                {dashboard ? "Zur Arbeitsansicht" : "Zum Dashboard"}
+                {dashboard ? "Go to workspace" : "Go to dashboard"}
               </a>
             </Button>
           </nav>
           <Badge variant={ready && !connectionError ? "secondary" : "outline"}>
             {loading
-              ? "Verbindung wird geprüft …"
+              ? "Checking connection …"
               : connectionError
-                ? "Backend nicht erreichbar"
+                ? "Backend unavailable"
                 : ready
-                  ? "MULTI-IFE bereit"
-                  : "MULTI-IFE nicht eingerichtet"}
+                  ? "MULTI-IFE ready"
+                  : "MULTI-IFE not configured"}
           </Badge>
           <p className="text-xs text-muted-foreground">
-            {runs.length} Läufe · {activeCount} aktiv · Simulation bis 100 ns
+            {runs.length} runs · {activeCount} active · Simulation to 100 ns
           </p>
         </div>
       </header>
 
       {!dashboard && (
-        <nav aria-label="Arbeitsbereiche" className="flex flex-wrap gap-2">
+        <nav aria-label="Workspace panels" className="flex flex-wrap gap-2">
           <Button
             ref={parametersToggleRef}
             type="button"
@@ -549,7 +540,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             aria-controls="parameters-pane"
             onClick={() => setParametersOpen((open) => !open)}
           >
-            <PanelLeft aria-hidden="true" /> Parameter
+            <PanelLeft aria-hidden="true" /> Parameters
           </Button>
           <Button
             ref={historyToggleRef}
@@ -560,7 +551,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             aria-controls="history-pane"
             onClick={() => setHistoryOpen((open) => !open)}
           >
-            <ChevronDown aria-hidden="true" /> Laufverlauf
+            <ChevronDown aria-hidden="true" /> Run history
           </Button>
           <Button
             ref={detailsToggleRef}
@@ -572,7 +563,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             aria-controls="details-pane"
             onClick={() => setDetailsOpen((open) => !open)}
           >
-            <PanelRight aria-hidden="true" /> Laufdetails
+            <PanelRight aria-hidden="true" /> Run details
           </Button>
         </nav>
       )}
@@ -584,7 +575,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
       )}
       {!loading && !connectionError && ready === false && (
         <p role="status" className="text-sm text-muted-foreground">
-          Executable und Materialtabellen prüfen, bevor ein Lauf gestartet werden kann.
+          Check the executable and material tables before starting a run.
         </p>
       )}
       {actionError && (
@@ -602,18 +593,18 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             variant="outline"
             onClick={() => submissionController.current?.abort()}
           >
-            Optimierung stoppen
+            Stop optimization
           </Button>
           <span className="text-muted-foreground">
-            Keine weiteren Starts; ein aktiver Backend-Lauf läuft weiter. Seite geöffnet lassen.
+            No further starts; any active backend run continues. Keep this page open.
           </span>
         </div>
       )}
       {Object.keys(designErrors).length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="alert" className="text-destructive">
-            Für {Object.keys(designErrors).length} Läufe fehlen gespeicherte Parameter. Diese Läufe
-            fehlen im Graphen.
+            Saved parameters are unavailable for {Object.keys(designErrors).length} runs. These runs
+            are missing from the chart.
           </p>
           <Button
             type="button"
@@ -621,7 +612,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             size="sm"
             onClick={() => setDesignRetry((current) => current + 1)}
           >
-            Parameter erneut laden
+            Reload parameters
           </Button>
         </div>
       )}
@@ -651,11 +642,11 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
           dashboard={dashboard}
           id="parameters-pane"
           labelledBy="parameters-title"
-          title="Parameter & Sobol"
+          title="Parameters & Sobol"
           description={
             draftIsDirty
-              ? "Ungestartete Änderungen · Entwurf bleibt beim Einklappen erhalten."
-              : "Einzellauf oder adaptive Sobol-Lauffolge vorbereiten und starten."
+              ? "Unsubmitted changes · Collapsing this panel preserves the draft."
+              : "Prepare and start a single run or an adaptive Sobol sequence."
           }
           open={parametersOpen}
           onToggle={() => setParametersOpen((open) => !open)}
@@ -671,7 +662,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
                     id="parameters-title"
                     className="outline-none"
                   >
-                    {dashboard ? "Nächsten Lauf vorbereiten" : "Parameter"}
+                    {dashboard ? "Prepare next run" : "Parameters"}
                   </h2>
                 </CardTitle>
                 {!dashboard && (
@@ -679,7 +670,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Parameter einklappen"
+                    aria-label="Collapse parameters"
                     onClick={() => {
                       setParametersOpen(false);
                       parametersToggleRef.current?.focus();
@@ -690,7 +681,7 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
                 )}
               </div>
               <CardDescription>
-                Feste Vorgaben: höchstens 330 TW · Pulsfenster 0–15 ns.
+                Fixed constraints: maximum 330 TW · Pulse window 0–15 ns.
               </CardDescription>
             </CardHeader>
             {/* Contain absolutely positioned form controls within the scrolling panel. */}
@@ -702,14 +693,12 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
               }
             >
               <div className="space-y-1">
-                {!dashboard && <h3 className="text-sm font-semibold">Nächsten Lauf vorbereiten</h3>}
+                {!dashboard && <h3 className="text-sm font-semibold">Prepare next run</h3>}
                 <p className="text-xs text-muted-foreground">
                   {draftSource
-                    ? `Vorlage: Lauf ${sourceNumber || draftSource.runId.slice(0, 8)}.`
-                    : "Vorlage: Challenge-Startwerte."}{" "}
-                  {draftIsDirty
-                    ? "Ungestartete Änderungen."
-                    : "Jeder Start erzeugt einen eigenen Lauf."}
+                    ? `Template: run ${sourceNumber || draftSource.runId.slice(0, 8)}.`
+                    : "Template: challenge defaults."}{" "}
+                  {draftIsDirty ? "Unsubmitted changes." : "Each start creates a separate run."}
                 </p>
               </div>
               <ChallengeDesignForm
@@ -755,8 +744,8 @@ export function SimulationPanel({ dashboard = false }: { dashboard?: boolean }) 
             dashboard={dashboard}
             id="history-pane"
             labelledBy="experiment-history-title"
-            title="Laufverlauf"
-            description={`${runs.length} Läufe · Lauf auswählen, um Ergebnisse, Parameter und Protokoll zu öffnen.`}
+            title="Run history"
+            description={`${runs.length} runs · Select a run to view results, parameters, and log.`}
             open={historyOpen}
             onToggle={() => setHistoryOpen((open) => !open)}
             toggleRef={historyToggleRef}

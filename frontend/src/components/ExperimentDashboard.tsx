@@ -26,14 +26,14 @@ export function ExperimentDashboard({
   );
   const bestCompression = compressionValues.length ? Math.max(...compressionValues) : null;
   const metrics = [
-    { label: "Experimente insgesamt", value: runs.length.toLocaleString("de-DE") },
+    { label: "Total experiments", value: runs.length.toLocaleString("de-DE") },
     {
-      label: "Aktive Läufe",
+      label: "Active runs",
       value: runs.filter((run) => isActive(run.status)).length.toLocaleString("de-DE"),
     },
-    { label: "Abgeschlossen", value: completed.length.toLocaleString("de-DE") },
+    { label: "Completed", value: completed.length.toLocaleString("de-DE") },
     {
-      label: "Beste vorläufige DT-Kompression (ρ̄R)",
+      label: "Best provisional DT compression (ρ̄R)",
       value:
         bestCompression === null
           ? "—"
@@ -43,7 +43,7 @@ export function ExperimentDashboard({
 
   return (
     <div className="space-y-6">
-      <section aria-label="Zusammenfassung" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric) => (
           <Card key={metric.label} className="min-w-0 gap-3">
             <CardHeader>

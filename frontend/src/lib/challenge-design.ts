@@ -50,21 +50,21 @@ export const numericalFields: {
   label: string;
   integer?: boolean;
 }[] = [
-  { key: "dt_min_ps", label: "Minimaler Zeitschritt (ps)" },
-  { key: "dt_initial_ps", label: "Anfangszeitschritt (ps)" },
-  { key: "dt_max_ps", label: "Maximaler Zeitschritt (ps)" },
-  { key: "max_steps", label: "Maximale Schrittzahl", integer: true },
-  { key: "subcycles", label: "Unterzyklen", integer: true },
-  { key: "output_interval_ns", label: "Ergebnis-Ausgabeintervall (ns)" },
+  { key: "dt_min_ps", label: "Minimum timestep (ps)" },
+  { key: "dt_initial_ps", label: "Initial timestep (ps)" },
+  { key: "dt_max_ps", label: "Maximum timestep (ps)" },
+  { key: "max_steps", label: "Maximum step count", integer: true },
+  { key: "subcycles", label: "Subcycles", integer: true },
+  { key: "output_interval_ns", label: "Result output interval (ns)" },
   {
     key: "output_every_steps",
-    label: "Ergebnisausgabe alle N Schritte",
+    label: "Write results every N steps",
     integer: true,
   },
-  { key: "ascii_interval_ns", label: "Protokollintervall (ns)" },
+  { key: "ascii_interval_ns", label: "Log output interval (ns)" },
   {
     key: "ascii_every_steps",
-    label: "Protokoll alle N Schritte",
+    label: "Write logs every N steps",
     integer: true,
   },
 ];
@@ -83,14 +83,14 @@ export function pulseEnergy(pulse: PulsePoint[]): number {
 
 export function pulseError(pulse: PulsePoint[], energyMj: number): string {
   if (pulse.length < 2 || pulse.length > 100)
-    return "2 bis 100 Pulspunkte erforderlich.";
+    return "2 to 100 pulse points are required.";
   if (
     pulse.some(
       (point) =>
         !Number.isFinite(point.time_ns) || !Number.isFinite(point.power_tw),
     )
   ) {
-    return "Alle Pulszeiten und Leistungen ausfüllen.";
+    return "Enter all pulse times and powers.";
   }
   if (
     pulse.some(
@@ -101,10 +101,10 @@ export function pulseError(pulse: PulsePoint[], energyMj: number): string {
         point.power_tw > 330,
     )
   ) {
-    return "Pulszeit: 0–15 ns; Leistung: 0–330 TW.";
+    return "Pulse time: 0–15 ns; power: 0–330 TW.";
   }
   if (pulse[0]!.power_tw !== 0 || pulse.at(-1)!.power_tw !== 0) {
-    return "Puls muss bei Nullleistung beginnen und enden.";
+    return "The pulse must start and end at zero power.";
   }
   if (
     pulse
@@ -113,12 +113,12 @@ export function pulseError(pulse: PulsePoint[], energyMj: number): string {
         (point, index) => point.time_ns - pulse[index]!.time_ns < 0.1 - 1e-12,
       )
   ) {
-    return "Pulspunkte müssen aufsteigend mindestens 0,1 ns auseinanderliegen.";
+    return "Pulse points must be in ascending order and at least 0.1 ns apart.";
   }
   if (
     Math.abs(pulseEnergy(pulse) - energyMj) > Math.max(1e-9, energyMj * 1e-6)
   ) {
-    return `Pulsenergie muss ${energyMj.toLocaleString("de-DE")} MJ betragen (Eingabetoleranz 10⁻⁶ relativ).`;
+    return `Pulse energy must be ${energyMj.toLocaleString("en-US")} MJ (relative input tolerance: 10⁻⁶).`;
   }
   return "";
 }

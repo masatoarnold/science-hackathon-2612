@@ -141,7 +141,7 @@ export function ChallengeDesignForm({
   onSubmit,
   initialDesign,
   onDirtyChange,
-  submitLabel = "Simulation starten",
+  submitLabel = "Start simulation",
 }: {
   configuration: DesignConfiguration | null;
   loadError: string;
@@ -174,17 +174,13 @@ export function ChallengeDesignForm({
             <p role="alert" className="text-sm text-destructive">
               {loadError}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onRetryConfiguration}
-            >
-              Konfiguration erneut laden
+            <Button type="button" variant="outline" onClick={onRetryConfiguration}>
+              Reload configuration
             </Button>
           </>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
-            Challenge-Parameter werden geladen …
+            Loading challenge parameters …
           </p>
         )}
       </div>
@@ -220,7 +216,7 @@ export function ChallengeDesignForm({
     try {
       sampleDesigns(design, samplingRanges, sampleCount, configuration);
     } catch (error) {
-      samplingError = error instanceof Error ? error.message : "Ungültige Sobol-Konfiguration.";
+      samplingError = error instanceof Error ? error.message : "Invalid Sobol configuration.";
     }
   }
 
@@ -277,7 +273,7 @@ export function ChallengeDesignForm({
       className="@container/design mx-auto w-full max-w-3xl space-y-4"
     >
       <fieldset disabled={pending} className="min-w-0 space-y-4">
-        <legend className="sr-only">Challenge-Parameter</legend>
+        <legend className="sr-only">Challenge parameters</legend>
         <SobolSamplingControls
           design={design}
           configuration={configuration}
@@ -299,30 +295,30 @@ export function ChallengeDesignForm({
           }}
         />
         <FormSection
-          title="1. Grundlagen"
-          description={`${design.wavelength_nm} nm · ${budget.toLocaleString("de-DE")} MJ · DT-Radius ${design.fuel_radius_um.toLocaleString("de-DE")} µm`}
+          title="1. Basics"
+          description={`${design.wavelength_nm} nm · ${budget.toLocaleString("en-US")} MJ · DT-Radius ${design.fuel_radius_um.toLocaleString("en-US")} µm`}
           initiallyOpen
         >
           <div className="space-y-2">
             <RadioField
               id="design-wavelength"
-              label="Wellenlängenkategorie und feste Energie"
+              label="Wavelength category and fixed energy"
               value={String(design.wavelength_nm)}
               onValueChange={(value) => update("wavelength_nm", Number(value))}
               disabled={pending}
               options={configuration.wavelengths.map((category) => ({
                 value: String(category.wavelength_nm),
-                label: `${category.wavelength_nm} nm · ${category.energy_mj.toLocaleString("de-DE")} MJ`,
+                label: `${category.wavelength_nm} nm · ${category.energy_mj.toLocaleString("en-US")} MJ`,
               }))}
             />
             <p className="text-xs text-muted-foreground">
-              Kritische Dichte: {(1.115e21 / (design.wavelength_nm / 1000) ** 2).toExponential(4)}{" "}
-              cm⁻³ (abgeleitet).
+              Critical density: {(1.115e21 / (design.wavelength_nm / 1000) ** 2).toExponential(4)}{" "}
+              cm⁻³ (derived).
             </p>
           </div>
 
           <fieldset className="min-w-0 space-y-3 border-t pt-4">
-            <legend className="pr-2 text-sm font-medium">Massive DT-Kugel</legend>
+            <legend className="pr-2 text-sm font-medium">Solid DT sphere</legend>
             <div className="grid grid-cols-1 gap-3 @sm/design:grid-cols-2">
               <NumericField
                 id="design-fuel-radius"
@@ -334,7 +330,7 @@ export function ChallengeDesignForm({
               />
               <NumericField
                 id="design-fuel-cells"
-                label="DT-Zellen"
+                label="DT cells"
                 value={design.fuel_cells}
                 integer
                 min={1}
@@ -343,7 +339,7 @@ export function ChallengeDesignForm({
               />
               <NumericField
                 id="design-fuel-zoning"
-                label="DT-Zonierungsfaktor (1 = gleichmäßig)"
+                label="DT zoning ratio (1 = uniform)"
                 value={design.fuel_zoning_ratio}
                 min={1e-6}
                 max={1e6}
@@ -352,7 +348,7 @@ export function ChallengeDesignForm({
             </div>
             <RadioField
               id="design-fuel-material"
-              label="DT-Tabellensatz"
+              label="DT table set"
               value={design.fuel_material}
               onValueChange={(value) => update("fuel_material", value)}
               disabled={pending}
@@ -360,7 +356,7 @@ export function ChallengeDesignForm({
                 .filter((material) => material.fuel)
                 .map((material) => ({
                   value: material.id,
-                  label: `${material.label}${!material.available ? " (Tabellen fehlen)" : ""}`,
+                  label: `${material.label}${!material.available ? " (missing tables)" : ""}`,
                   disabled: !material.available,
                 }))}
             />
@@ -368,22 +364,22 @@ export function ChallengeDesignForm({
         </FormSection>
 
         <FormSection
-          title="2. Materialschichten"
-          description={`${design.ablator_layers.length} Ablatorschichten · Außenradius ${outerRadius.toLocaleString("de-DE", { maximumFractionDigits: 4 })} µm`}
+          title="2. Material layers"
+          description={`${design.ablator_layers.length} ablator layers · outer radius ${outerRadius.toLocaleString("en-US", { maximumFractionDigits: 4 })} µm`}
         >
-          <p className="text-sm text-muted-foreground">Ablatorschichten von innen nach außen.</p>
+          <p className="text-sm text-muted-foreground">Ablator layers from inside to outside.</p>
           {design.ablator_layers.length === 0 && (
-            <p className="text-sm text-muted-foreground">Kein Ablator: reine DT-Kugel.</p>
+            <p className="text-sm text-muted-foreground">No ablator: pure DT sphere.</p>
           )}
           {design.ablator_layers.map((layer, index) => (
             <div key={index} className="space-y-3 rounded-md border p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-auto text-sm font-medium">Schicht {index + 1}</span>
+                <span className="mr-auto text-sm font-medium">Layer {index + 1}</span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={`Schicht ${index + 1} nach innen verschieben`}
+                  aria-label={`Move layer ${index + 1} inward`}
                   disabled={index === 0}
                   onClick={() => moveLayer(index, -1)}
                 >
@@ -393,7 +389,7 @@ export function ChallengeDesignForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={`Schicht ${index + 1} nach außen verschieben`}
+                  aria-label={`Move layer ${index + 1} outward`}
                   disabled={index === design.ablator_layers.length - 1}
                   onClick={() => moveLayer(index, 1)}
                 >
@@ -403,7 +399,7 @@ export function ChallengeDesignForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={`Schicht ${index + 1} entfernen`}
+                  aria-label={`Remove layer ${index + 1}`}
                   onClick={() =>
                     update(
                       "ablator_layers",
@@ -411,7 +407,7 @@ export function ChallengeDesignForm({
                     )
                   }
                 >
-                  Entfernen
+                  Remove
                 </Button>
               </div>
               <RadioField
@@ -431,14 +427,14 @@ export function ChallengeDesignForm({
                   .filter((material) => !material.fuel)
                   .map((material) => ({
                     value: material.id,
-                    label: `${material.label}${!material.available ? " (Tabellen fehlen)" : ""}`,
+                    label: `${material.label}${!material.available ? " (missing tables)" : ""}`,
                     disabled: !material.available,
                   }))}
               />
               <div className="grid grid-cols-1 gap-3 @sm/design:grid-cols-2">
                 <NumericField
                   id={`layer-thickness-${index}`}
-                  label="Dicke (µm)"
+                  label="Thickness (µm)"
                   min={1e-6}
                   max={1e8}
                   value={layer.thickness_um}
@@ -453,7 +449,7 @@ export function ChallengeDesignForm({
                 />
                 <NumericField
                   id={`layer-cells-${index}`}
-                  label="Zellen"
+                  label="Cells"
                   min={1}
                   max={1_000_000}
                   integer
@@ -469,7 +465,7 @@ export function ChallengeDesignForm({
                 />
                 <NumericField
                   id={`layer-zoning-${index}`}
-                  label="Zonierungsfaktor (1 = gleichmäßig)"
+                  label="Zoning ratio (1 = uniform)"
                   min={1e-6}
                   max={1e6}
                   value={layer.zoning_ratio}
@@ -496,27 +492,27 @@ export function ChallengeDesignForm({
               ])
             }
           >
-            Schicht hinzufügen
+            Add layer
           </Button>
           <p className="text-sm text-muted-foreground">
-            Außenradius R₀: {outerRadius.toLocaleString("de-DE", { maximumFractionDigits: 4 })} µm
-            (DT-Radius + Schichtdicken).
+            Outer radius R₀: {outerRadius.toLocaleString("en-US", { maximumFractionDigits: 4 })} µm
+            (DT radius + layer thicknesses).
           </p>
         </FormSection>
 
         <FormSection
-          title="3. Laserpuls"
-          description={`${design.pulse.length} Pulspunkte · Energie ${Number.isFinite(energy) ? energy.toLocaleString("de-DE", { maximumFractionDigits: 4 }) : "—"} / ${budget.toLocaleString("de-DE")} MJ`}
+          title="3. Laser pulse"
+          description={`${design.pulse.length} pulse points · energy ${Number.isFinite(energy) ? energy.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "—"} / ${budget.toLocaleString("en-US")} MJ`}
         >
           <p className="text-sm text-muted-foreground">
-            Lineare Interpolation; Pausen durch aufeinanderfolgende Nullleistungspunkte. Mehrere
-            Pulse sind möglich.
+            Linear interpolation; consecutive zero-power points create pauses. Multiple pulses are
+            supported.
           </p>
           {design.pulse.map((point, index) => (
             <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
               <NumericField
                 id={`pulse-time-${index}`}
-                label={`Zeit ${index + 1} (ns)`}
+                label={`Time ${index + 1} (ns)`}
                 max={15}
                 value={point.time_ns}
                 onChange={(value) =>
@@ -530,7 +526,7 @@ export function ChallengeDesignForm({
               />
               <NumericField
                 id={`pulse-power-${index}`}
-                label={`Leistung ${index + 1} (TW)`}
+                label={`Power ${index + 1} (TW)`}
                 readOnly={index === 0 || index === design.pulse.length - 1}
                 max={330}
                 value={point.power_tw}
@@ -547,7 +543,7 @@ export function ChallengeDesignForm({
                 type="button"
                 variant="outline"
                 size="icon"
-                aria-label={`Pulspunkt ${index + 1} entfernen`}
+                aria-label={`Remove pulse point ${index + 1}`}
                 disabled={index === 0 || index === design.pulse.length - 1}
                 onClick={() =>
                   update(
@@ -567,7 +563,7 @@ export function ChallengeDesignForm({
               disabled={insertPulsePoint(design.pulse) === design.pulse}
               onClick={() => update("pulse", insertPulsePoint(design.pulse))}
             >
-              Pulspunkt hinzufügen
+              Add pulse point
             </Button>
             <Button
               type="button"
@@ -583,26 +579,26 @@ export function ChallengeDesignForm({
                 )
               }
             >
-              Auf Zielenergie skalieren
+              Scale to target energy
             </Button>
           </div>
           <p className="text-sm">
-            Berechnete Eingabeenergie:{" "}
+            Calculated input energy:{" "}
             {Number.isFinite(energy)
-              ? energy.toLocaleString("de-DE", { maximumFractionDigits: 6 })
+              ? energy.toLocaleString("en-US", { maximumFractionDigits: 6 })
               : "—"}{" "}
-            MJ / Ziel: {budget.toLocaleString("de-DE")} MJ
+            MJ / Target: {budget.toLocaleString("en-US")} MJ
           </p>
         </FormSection>
 
         <FormSection
-          title="4. Simulationsparameter"
-          description="Zeitschritte, Rechenschritte und Ausgabeintervalle (frei wählbar)"
+          title="4. Simulation settings"
+          description="Timesteps, step counts, and output intervals (freely configurable)"
         >
           {[
-            { title: "Zeitintegration", fields: numericalFields.slice(0, 5) },
-            { title: "Ergebnisausgabe", fields: numericalFields.slice(5, 7) },
-            { title: "Protokollausgabe", fields: numericalFields.slice(7) },
+            { title: "Time integration", fields: numericalFields.slice(0, 5) },
+            { title: "Result output", fields: numericalFields.slice(5, 7) },
+            { title: "Log output", fields: numericalFields.slice(7) },
           ].map(({ title, fields }) => (
             <fieldset key={title} className="min-w-0 space-y-3">
               <legend className="mb-3 text-sm font-medium">{title}</legend>
@@ -623,17 +619,13 @@ export function ChallengeDesignForm({
             </fieldset>
           ))}
           <p className="text-xs text-muted-foreground">
-            Ausgabe erfolgt beim Zeit- oder Schrittintervall, je nachdem, was zuerst erreicht wird.
-            Die maximale Schrittzahl kann einen Lauf vor 100 ns beenden; Abschlusszeit im Protokoll
-            prüfen.
+            Output is written at the time or step interval, whichever comes first. The maximum step
+            count can end a run before 100 ns; check the completion time in the log.
           </p>
         </FormSection>
       </fieldset>
 
-      <FormSection
-        title="Challenge-Vorgaben"
-        description="Feste Rahmenbedingungen (nicht editierbar)"
-      >
+      <FormSection title="Challenge requirements" description="Fixed constraints (read-only)">
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           {configuration.fixed_constraints.map((constraint) => (
             <li key={constraint}>{constraint}</li>
@@ -641,48 +633,48 @@ export function ChallengeDesignForm({
         </ul>
       </FormSection>
       <FormSection
-        title="Materialannahmen und technische Grenzen"
-        description="Materialtabellen, Dichten und Ressourcenlimits"
+        title="Material assumptions and technical limits"
+        description="Material tables, densities, and resource limits"
       >
         <p className="text-sm text-muted-foreground">{configuration.preset_note}</p>
         <ul className="list-disc space-y-2 pl-5 text-xs text-muted-foreground">
           {configuration.materials.map((material) => (
             <li key={material.id}>
-              {material.label}: {material.density_g_cm3.toLocaleString("de-DE")} g/cm³; Tabellen:{" "}
+              {material.label}: {material.density_g_cm3.toLocaleString("en-US")} g/cm³; tables:{" "}
               {material.files.join(", ")}
             </li>
           ))}
         </ul>
         <p className="text-sm text-muted-foreground">
-          {configuration.implementation_limits} Lokales Ressourcenlimit: 1.000.000 Zellen insgesamt.
+          {configuration.implementation_limits} Local resource limit: 1,000,000 cells in total.
         </p>
       </FormSection>
       <div className="space-y-4 rounded-lg border bg-muted/30 p-4 sm:p-5">
         {pulseValidation && (
           <p role="alert" className="text-sm text-destructive">
-            Laserpuls: {pulseValidation}
+            Laser pulse: {pulseValidation}
           </p>
         )}
         {samplingError && (
           <p role="alert" className="text-sm text-destructive">
-            Sobol-Stichprobe: {samplingError}
+            Sobol sample: {samplingError}
           </p>
         )}
         {!timeStepsValid && (
           <p role="alert" className="text-sm text-destructive">
-            Simulationsparameter: Zeitschritte müssen Minimum ≤ Anfang ≤ Maximum erfüllen.
+            Simulation settings: timesteps must satisfy minimum ≤ initial ≤ maximum.
           </p>
         )}
         {missingMaterials.length > 0 && (
           <p role="alert" className="text-sm text-destructive">
-            Materialtabellen fehlen: {missingMaterials.map((material) => material.label).join(", ")}
+            Missing material tables: {missingMaterials.map((material) => material.label).join(", ")}
             .
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          Startwerte sind nicht optimiert. Der Backend-Generator prüft Eingaberegeln und setzt feste
-          Einstellungen; die physikalische Eignung und die Werte aus dem tatsächlichen Scoring-Lauf
-          sind damit nicht zertifiziert.
+          Initial values are not optimized. The backend generator checks input rules and applies
+          fixed settings; this does not certify physical suitability or the values from the actual
+          scoring run.
         </p>
         <Button
           type="submit"
@@ -697,9 +689,9 @@ export function ChallengeDesignForm({
           }
         >
           {pending
-            ? "Anfrage läuft …"
+            ? "Submitting …"
             : samplingEnabled
-              ? `${sampleCount} adaptive Sobol-Läufe starten`
+              ? `Start ${sampleCount} adaptive Sobol runs`
               : submitLabel}
         </Button>
       </div>

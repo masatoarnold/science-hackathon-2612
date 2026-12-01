@@ -1,5 +1,13 @@
-import { pulseEnergy, type ChallengeDesign, type DesignConfiguration } from "./challenge-design";
-import { samplingParameters, validateSample, type SamplingParameter } from "./sobol-sampling";
+import {
+  pulseEnergy,
+  type ChallengeDesign,
+  type DesignConfiguration,
+} from "./challenge-design";
+import {
+  samplingParameters,
+  validateSample,
+  type SamplingParameter,
+} from "./sobol-sampling";
 
 export type RefinementMethod = "coordinate" | "grid";
 type NumericParameter = Extract<SamplingParameter, { kind: "number" }>;
@@ -24,8 +32,14 @@ function resizePulse(design: ChallengeDesign, duration: number) {
   let start = Math.ceil(first * TICKS_PER_NS);
   if (start / TICKS_PER_NS < first) start++;
   const earliestEnd = start + gaps * MIN_GAP_TICKS;
-  const end = Math.min(15 * TICKS_PER_NS, Math.max(earliestEnd, Math.round((first + duration) * TICKS_PER_NS)));
-  if (end < earliestEnd) throw new Error("Pulsfenster zu kurz für die Mindestabstände.");
+  const end = Math.min(
+    15 * TICKS_PER_NS,
+    Math.max(earliestEnd, Math.round((first + duration) * TICKS_PER_NS)),
+  );
+  if (end < earliestEnd)
+    throw new Error(
+      "The pulse window is too short for the minimum point spacing.",
+    );
 
   const oldSlack = last - first - gaps / 10;
   const newSlack = end - earliestEnd;
@@ -34,16 +48,34 @@ function resizePulse(design: ChallengeDesign, duration: number) {
   const pulse = design.pulse.map((point, index) => {
     if (index === 0) return point;
     if (index === gaps) return { ...point, time_ns: end / TICKS_PER_NS };
-    const fraction = oldSlack > 1e-12
-      ? (point.time_ns - first - index / 10) / oldSlack
-      : index / gaps;
-    precedingSlack = Math.min(newSlack, Math.max(precedingSlack, Math.round(fraction * newSlack)));
-    return { ...point, time_ns: (start + index * MIN_GAP_TICKS + precedingSlack) / TICKS_PER_NS };
+    const fraction =
+      oldSlack > 1e-12
+        ? (point.time_ns - first - index / 10) / oldSlack
+        : index / gaps;
+    precedingSlack = Math.min(
+      newSlack,
+      Math.max(precedingSlack, Math.round(fraction * newSlack)),
+    );
+    return {
+      ...point,
+      time_ns: (start + index * MIN_GAP_TICKS + precedingSlack) / TICKS_PER_NS,
+    };
   });
-  if (pulse.every((point, index) => point.time_ns === design.pulse[index]!.time_ns)) return;
+  if (
+    pulse.every(
+      (point, index) => point.time_ns === design.pulse[index]!.time_ns,
+    )
+  )
+    return;
   const resizedEnergy = pulseEnergy(pulse);
-  if (!(resizedEnergy > 0)) throw new Error("Die gewählte Pulsdauer ergibt keine positive Energie.");
-  design.pulse = pulse.map((point) => ({ ...point, power_tw: (point.power_tw * energy) / resizedEnergy }));
+  if (!(resizedEnergy > 0))
+    throw new Error(
+      "The selected pulse duration does not produce positive energy.",
+    );
+  design.pulse = pulse.map((point) => ({
+    ...point,
+    power_tw: (point.power_tw * energy) / resizedEnergy,
+  }));
 }
 
 export function refinementParameters(
@@ -52,8 +84,10 @@ export function refinementParameters(
 ): NumericParameter[] {
   const parameters = samplingParameters(design, configuration).filter(
     (parameter): parameter is NumericParameter =>
-      parameter.kind === "number" && !parameter.structural &&
-      !parameter.disabledReason && !parameter.id.startsWith("pulse_"),
+      parameter.kind === "number" &&
+      !parameter.structural &&
+      !parameter.disabledReason &&
+      !parameter.id.startsWith("pulse_"),
   );
   const first = design.pulse[0]!.time_ns;
   const min = (design.pulse.length - 1) / 10;
@@ -62,8 +96,8 @@ export function refinementParameters(
     parameters.push({
       kind: "number",
       id: "pulse_duration_ns",
-      label: "Pulsdauer (ns)",
-      group: "Laserpuls",
+      label: "Pulse duration (ns)",
+      group: "Laser pulse",
       value: design.pulse.at(-1)!.time_ns - first,
       min,
       max,
@@ -77,7 +111,9 @@ export function refinementDesignKey(design: ChallengeDesign): string {
   // Keys can be ordered differently in designs saved by REST and MCP clients.
   return JSON.stringify(design, (_key, value: unknown) =>
     value && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      ? Object.fromEntries(
+          Object.entries(value).sort(([a], [b]) => a.localeCompare(b)),
+        )
       : value,
   );
 }
@@ -89,27 +125,46 @@ export function planRefinement(
   stepPercent: number,
   configuration: DesignConfiguration,
   existing: ReadonlySet<string>,
-): { designs: ChallengeDesign[]; invalid: number; invalidReason: string; repeated: number } {
+): {
+  designs: ChallengeDesign[];
+  invalid: number;
+  invalidReason: string;
+  repeated: number;
+} {
   if (parameters.length < 1 || parameters.length > 3) {
-    throw new Error("Ein bis drei Parameter für die Verfeinerung auswählen.");
+    throw new Error("Select one to three parameters for refinement.");
   }
   if (!(stepPercent > 0 && stepPercent <= 100)) {
-    throw new Error("Eine Schrittweite größer als 0 und höchstens 100 % eingeben.");
+    throw new Error("Enter a step size greater than 0 and no more than 100%.");
   }
   const levels = parameters.map((parameter) => {
     const { value, min, max } = parameter;
     const relativeStep = Math.abs(value) * (stepPercent / 100);
-    const step = parameter.integer ? Math.max(1, Math.round(relativeStep)) : relativeStep;
-    return [...new Set([value, Math.max(min, value - step), Math.min(max, value + step)])].map(
-      (level): ParameterValue => [parameter, level],
-    );
+    const step = parameter.integer
+      ? Math.max(1, Math.round(relativeStep))
+      : relativeStep;
+    return [
+      ...new Set([
+        value,
+        Math.max(min, value - step),
+        Math.min(max, value + step),
+      ]),
+    ].map((level): ParameterValue => [parameter, level]);
   });
-  const points = method === "coordinate"
-    ? levels.flatMap((levelsOnAxis) => levelsOnAxis.slice(1).map((level) => [level]))
-    : levels.reduce<ParameterValue[][]>(
-        (prefixes, levelsOnAxis) => prefixes.flatMap((prefix) => levelsOnAxis.map((level) => [...prefix, level])),
-        [[]],
-      ).slice(1); // The first point is the saved center.
+  const points =
+    method === "coordinate"
+      ? levels.flatMap((levelsOnAxis) =>
+          levelsOnAxis.slice(1).map((level) => [level]),
+        )
+      : levels
+          .reduce<ParameterValue[][]>(
+            (prefixes, levelsOnAxis) =>
+              prefixes.flatMap((prefix) =>
+                levelsOnAxis.map((level) => [...prefix, level]),
+              ),
+            [[]],
+          )
+          .slice(1); // The first point is the saved center.
 
   const designs: ChallengeDesign[] = [];
   const seen = new Set([refinementDesignKey(seed)]);
@@ -123,7 +178,8 @@ export function planRefinement(
       validateSample(candidate, configuration);
     } catch (error) {
       invalid++;
-      invalidReason ||= error instanceof Error ? error.message : "Ungültiges Design.";
+      invalidReason ||=
+        error instanceof Error ? error.message : "Invalid design.";
       continue;
     }
     const key = refinementDesignKey(candidate);

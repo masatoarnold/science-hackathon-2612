@@ -43,9 +43,9 @@ export function ExperimentHistory({
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <CardTitle>
-              <h2 id="experiment-history-title">Laufverlauf</h2>
+              <h2 id="experiment-history-title">Run history</h2>
             </CardTitle>
-            <Badge variant="secondary" aria-label={`${runs.length} Läufe`}>
+            <Badge variant="secondary" aria-label={`${runs.length} runs`}>
               {runs.length}
             </Badge>
           </div>
@@ -54,14 +54,14 @@ export function ExperimentHistory({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Laufverlauf einklappen"
+              aria-label="Collapse run history"
               onClick={onCollapse}
             >
               <ChevronDown aria-hidden="true" />
             </Button>
           )}
         </div>
-        <CardDescription>Lauf auswählen, um Ergebnisse und Parameter zu öffnen.</CardDescription>
+        <CardDescription>Select a run to view results and parameters.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div
@@ -70,11 +70,11 @@ export function ExperimentHistory({
           {history.length === 0 ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">
               {loading
-                ? "Läufe werden geladen …"
-                : "Noch keine Läufe. Parameter festlegen und die erste Simulation starten."}
+                ? "Loading runs …"
+                : "No runs yet. Set parameters and start the first simulation."}
             </p>
           ) : (
-            <ol reversed className="space-y-2" aria-label="Simulationsläufe, angeheftete zuerst">
+            <ol reversed className="space-y-2" aria-label="Simulation runs, pinned first">
               {history.map(({ run, number }) => {
                 const design = designs[run.id];
                 const compression = run.status === "completed" ? run.summary?.compression : null;
@@ -83,7 +83,7 @@ export function ExperimentHistory({
                   <li key={run.id} value={number}>
                     <button
                       type="button"
-                      aria-label={`Lauf ${number}, ${run.id.slice(0, 8)}${run.pinned ? ", angeheftet" : ""}: Details öffnen`}
+                      aria-label={`Run ${number}, ${run.id.slice(0, 8)}${run.pinned ? ", pinned" : ""}: open details`}
                       aria-pressed={selected}
                       aria-controls="details-pane"
                       onClick={() => onSelect(run.id)}
@@ -91,10 +91,10 @@ export function ExperimentHistory({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                          Lauf {number}
+                          Run {number}
                           {run.pinned && (
                             <Badge variant="outline">
-                              <Pin aria-hidden="true" /> Angeheftet
+                              <Pin aria-hidden="true" /> Pinned
                             </Badge>
                           )}
                         </span>
@@ -103,15 +103,15 @@ export function ExperimentHistory({
                       <div className="text-xs text-muted-foreground">
                         <p>
                           {design
-                            ? `${design.wavelength_nm} nm · DT ${design.fuel_radius_um.toLocaleString("de-DE")} µm`
+                            ? `${design.wavelength_nm} nm · DT ${design.fuel_radius_um.toLocaleString("en-US")} µm`
                             : run.source === "challenge"
-                              ? "Challenge-Design"
+                              ? "Challenge design"
                               : run.source === "custom"
-                                ? "Eigene Eingabe"
+                                ? "Custom input"
                                 : run.source}
                         </p>
                         <time dateTime={run.created_at}>
-                          {new Date(run.created_at).toLocaleString("de-DE", {
+                          {new Date(run.created_at).toLocaleString("en-US", {
                             dateStyle: "short",
                             timeStyle: "short",
                           })}
@@ -124,7 +124,7 @@ export function ExperimentHistory({
                         <span className="font-medium tabular-nums">
                           ρ̄R{" "}
                           {compression
-                            ? `${compression.value_g_cm2.toLocaleString("de-DE", { maximumSignificantDigits: 4 })} g/cm²`
+                            ? `${compression.value_g_cm2.toLocaleString("en-US", { maximumSignificantDigits: 4 })} g/cm²`
                             : "—"}
                         </span>
                       </div>
@@ -138,10 +138,10 @@ export function ExperimentHistory({
         {onNew && (
           <div className="space-y-2 border-t pt-4">
             <Button type="button" variant="outline" className="w-full" onClick={onNew}>
-              <Plus aria-hidden="true" /> Neuer Lauf
+              <Plus aria-hidden="true" /> New run
             </Button>
             <p className="text-xs text-muted-foreground">
-              Öffnet die Vorbereitung; Ihr aktueller Entwurf bleibt erhalten.
+              Opens run setup; your current draft is preserved.
             </p>
           </div>
         )}

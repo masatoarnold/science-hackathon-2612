@@ -32,24 +32,24 @@ export function ExperimentQueue({
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <CardTitle>
-            <h2 id="experiment-queue-title">Warteschlange</h2>
+            <h2 id="experiment-queue-title">Queue</h2>
           </CardTitle>
-          <Badge variant="secondary" aria-label={`${activeRuns.length} aktive Läufe`}>
+          <Badge variant="secondary" aria-label={`${activeRuns.length} active runs`}>
             {activeRuns.length}
           </Badge>
         </div>
         <CardDescription>
           {activeRuns.length
-            ? `${executing.length} in Bearbeitung · ${waiting.length} wartend. Ausführung in Eingangsreihenfolge.`
-            : "Experimente werden nacheinander ausgeführt."}
+            ? `${executing.length} in progress · ${waiting.length} queued. Runs start in submission order.`
+            : "Experiments are executed in order."}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {activeRuns.length === 0 ? (
           <p role="status" className="text-sm text-muted-foreground">
             {loading
-              ? "Läufe werden geladen …"
-              : "Keine aktiven Experimente. Über „Neues Experiment“ eine Simulation starten."}
+              ? "Loading runs …"
+              : "No active experiments. Start a simulation using “New experiment”."}
           </p>
         ) : (
           <ol className="space-y-3">
@@ -63,7 +63,7 @@ export function ExperimentQueue({
                   <ExperimentStatusBadge status={run.status} />
                   {run.status === "queued" && (
                     <span className="text-xs text-muted-foreground">
-                      Warteplatz {index - executing.length + 1}
+                      Queue position {index - executing.length + 1}
                     </span>
                   )}
                 </div>
@@ -72,22 +72,22 @@ export function ExperimentQueue({
                     type="button"
                     variant="link"
                     className="h-auto p-0 font-mono text-xs"
-                    aria-label={`Experiment ${run.id.slice(0, 8)} öffnen`}
+                    aria-label={`Open experiment ${run.id.slice(0, 8)}`}
                   >
-                    Lauf {run.id.slice(0, 8)}
+                    Run {run.id.slice(0, 8)}
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    aria-label={`Lauf ${run.id.slice(0, 8)} abbrechen`}
+                    aria-label={`Cancel run ${run.id.slice(0, 8)}`}
                     disabled={pending || run.status === "cancelling"}
                     onClick={(event) => {
                       event.stopPropagation();
                       onCancel(run.id);
                     }}
                   >
-                    Abbrechen
+                    Cancel
                   </Button>
                 </div>
               </li>

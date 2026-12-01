@@ -52,7 +52,10 @@ export type SimulationInput =
 
 export const API_URL = "http://127.0.0.1:8000";
 
-async function fetchResponse(path: string, options: RequestInit = {}): Promise<Response> {
+async function fetchResponse(
+  path: string,
+  options: RequestInit = {},
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -65,12 +68,12 @@ async function fetchResponse(path: string, options: RequestInit = {}): Promise<R
   } catch (error) {
     if (options.signal?.aborted) throw error;
     throw new Error(
-      "Backend nicht erreichbar. Bitte den Python-Server auf Port 8000 starten.",
+      "Cannot reach the backend. Start the Python server on port 8000.",
     );
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? `API-Fehler (${response.status}).`);
+    throw new Error(body?.error ?? `API error (${response.status}).`);
   }
   return response;
 }
@@ -115,12 +118,19 @@ export const simulationApi = {
       method: "POST",
     }),
   startScoring: (id: string) =>
-    request<SimulationRun>(`/runs/${encodeURIComponent(id)}/scoring`, { method: "POST" }),
+    request<SimulationRun>(`/runs/${encodeURIComponent(id)}/scoring`, {
+      method: "POST",
+    }),
   download: async (id: string, kind: "submission" | "results") => {
     const path = kind === "submission" ? "submission" : "results?download=1";
-    const response = await fetchResponse(`/runs/${encodeURIComponent(id)}/${path}`);
-    const filename = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
-    if (!filename) throw new Error("Das Backend hat keine Datei zum Download geliefert.");
+    const response = await fetchResponse(
+      `/runs/${encodeURIComponent(id)}/${path}`,
+    );
+    const filename = response.headers
+      .get("Content-Disposition")
+      ?.match(/filename="([^"]+)"/)?.[1];
+    if (!filename)
+      throw new Error("The backend did not provide a file to download.");
     return { filename, content: await response.blob() };
   },
   results: (id: string, signal?: AbortSignal) =>
@@ -135,13 +145,13 @@ export const simulationApi = {
 };
 
 export const statusLabels: Record<RunStatus, string> = {
-  queued: "In Warteschlange",
-  running: "Simulation läuft",
-  processing: "Auswertung läuft",
-  completed: "Abgeschlossen",
-  failed: "Fehlgeschlagen",
-  cancelling: "Wird abgebrochen",
-  cancelled: "Abgebrochen",
+  queued: "Queued",
+  running: "Simulation running",
+  processing: "Processing results",
+  completed: "Completed",
+  failed: "Failed",
+  cancelling: "Cancelling",
+  cancelled: "Cancelled",
 };
 
 export function hasComparableCompression(

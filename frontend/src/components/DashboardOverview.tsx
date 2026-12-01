@@ -37,18 +37,18 @@ export function DashboardOverview({
     count: runs.filter((run) => run.status === status).length,
   }));
   const metrics = [
-    { label: "Läufe insgesamt", value: runs.length },
-    { label: "Aktive Läufe", value: runs.filter((run) => isActive(run.status)).length },
-    { label: "Abgeschlossen", value: runs.filter((run) => run.status === "completed").length },
+    { label: "Total runs", value: runs.length },
+    { label: "Active runs", value: runs.filter((run) => isActive(run.status)).length },
+    { label: "Completed", value: runs.filter((run) => run.status === "completed").length },
     {
-      label: "Fehlgeschlagen / abgebrochen",
+      label: "Failed / cancelled",
       value: runs.filter((run) => run.status === "failed" || run.status === "cancelled").length,
     },
   ];
 
   return (
     <div className="space-y-4">
-      <section aria-label="Laufübersicht" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Run overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
           <Card key={metric.label} className="min-w-0 gap-2">
             <CardHeader>
@@ -56,7 +56,7 @@ export function DashboardOverview({
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-semibold tabular-nums">
-                {loading ? "—" : metric.value.toLocaleString("de-DE")}
+                {loading ? "—" : metric.value.toLocaleString("en-US")}
               </p>
             </CardContent>
           </Card>
@@ -81,18 +81,14 @@ export function DashboardOverview({
         <Card className="min-w-0" role="region" aria-labelledby="run-status-chart-title">
           <CardHeader>
             <CardTitle>
-              <h2 id="run-status-chart-title">Laufstatus</h2>
+              <h2 id="run-status-chart-title">Run status</h2>
             </CardTitle>
-            <CardDescription>
-              Anzahl und Anteil an allen Läufen, über alle Wellenlängen.
-            </CardDescription>
+            <CardDescription>Count and share of all runs, across all wavelengths.</CardDescription>
           </CardHeader>
           <CardContent>
             {loading || runs.length === 0 ? (
               <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-                {loading
-                  ? "Läufe werden geladen …"
-                  : "Noch keine Läufe. Unter „Parameter & Sobol“ beginnen."}
+                {loading ? "Loading runs …" : "No runs yet. Start under “Parameters & Sobol”."}
               </p>
             ) : (
               <dl className="space-y-4">
@@ -102,9 +98,9 @@ export function DashboardOverview({
                     <div key={status} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-sm">
                       <dt>{statusLabels[status]}</dt>
                       <dd className="text-right tabular-nums">
-                        {count.toLocaleString("de-DE")}
+                        {count.toLocaleString("en-US")}
                         <span className="ml-2 text-xs text-muted-foreground">
-                          {fraction.toLocaleString("de-DE", {
+                          {fraction.toLocaleString("en-US", {
                             style: "percent",
                             maximumFractionDigits: 0,
                           })}

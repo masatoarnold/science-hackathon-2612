@@ -9,7 +9,7 @@ WAVELENGTHS = {351: 1.0, 527: 1.5, 1053: 2.0}
 # IDs and file combinations are documented in the distribution's tables/README.
 MATERIALS = {
     "DT": {
-        "label": "DT-Eis",
+        "label": "DT ice",
         "density": 0.224,
         "zi": 1,
         "ai": 2.5,
@@ -21,7 +21,7 @@ MATERIALS = {
         },
     },
     "DT20keV": {
-        "label": "DT-Eis (Opazitäten bis 20 keV)",
+        "label": "DT ice (opacities up to 20 keV)",
         "density": 0.224,
         "zi": 1,
         "ai": 2.5,
@@ -33,7 +33,7 @@ MATERIALS = {
         },
     },
     "Al": {
-        "label": "Aluminium",
+        "label": "Aluminum",
         "density": 2.7,
         "zi": 13,
         "ai": 27,
@@ -136,23 +136,23 @@ def configuration(installation: Path) -> dict:
         "materials": materials,
         "numerical_limits": NUMERICAL_LIMITS,
         "fixed_constraints": [
-            "MULTI-IFE m150304, unveränderter Quellcode und Standard-Build.",
-            "Simulationsdauer: 100 ns. Sphärische 1D-Geometrie (igeo = 3).",
-            "Brennstoff: massive kryogene DT-Kugel; kein Gas, keine Lücken und kein Fremdmaterial im DT.",
-            "Maximale Laserleistung: 330 TW. Pulsfenster: 0–15 ns; danach Laser aus.",
-            "Pulstabelle: Nullleistung am Anfang und Ende, Punktabstand mindestens 0,1 ns, lineare Interpolation.",
-            "Spitzer–Härm-Wärmeleitung: flf = 0,06; model = 0; zmin = 0,1.",
-            "Multigruppen-Diffusion: iradia = 1. Laserabsorption: pulse_3d, itype = 4.",
-            "100 Strahlen, Super-Gauß-Exponent 8; fwhm = 1,78 × R₀; rmax = 3,55 × R₀.",
-            "Symmetrisches Zentrum: ileft = 1; freie Außenfläche: iright = 0; kein Strahlungsbad.",
-            "CH und HDC sind verboten. Materialien und eigene Tabellen müssen physikalisch plausibel sein.",
-            "Scoring durch Veranstalter: 400 gleichmäßige DT-Zellen; Ablatorzellen höchstens 0,15 µm dick.",
-            "Score: maximales 3 M_DT(R) / (4π R²) über Radius und Zeit, innerhalb des DT und mit mindestens 50 % der DT-Masse.",
-            "Je ein Design für 351/527/1053 nm plus physikalisch begründeter Effizienzvergleich erforderlich.",
-            "Entscheidend sind Energie und Leistung aus dem Scoring-Lauf der Veranstalter, nicht nur die Eingabewerte.",
+            "MULTI-IFE m150304, unmodified source code, and standard build.",
+            "Simulation duration: 100 ns. Spherical 1D geometry (igeo = 3).",
+            "Fuel: solid cryogenic DT sphere; no gas, gaps, or foreign material inside the DT.",
+            "Maximum laser power: 330 TW. Pulse window: 0–15 ns; laser off afterwards.",
+            "Pulse table: zero power at the start and end, points at least 0.1 ns apart, linear interpolation.",
+            "Spitzer–Härm conduction: flf = 0.06; model = 0; zmin = 0.1.",
+            "Multigroup diffusion: iradia = 1. Laser absorption: pulse_3d, itype = 4.",
+            "100 rays, super-Gaussian exponent 8; fwhm = 1.78 × R₀; rmax = 3.55 × R₀.",
+            "Symmetric center: ileft = 1; free outer surface: iright = 0; no radiation bath.",
+            "CH and HDC are prohibited. Materials and custom tables must be physically plausible.",
+            "Organizer scoring: 400 uniform DT cells; ablator cells no thicker than 0.15 µm.",
+            "Score: maximum 3 M_DT(R) / (4π R²) over radius and time, within the DT and enclosing at least 50% of the DT mass.",
+            "One design each for 351/527/1053 nm plus a physically justified efficiency comparison is required.",
+            "Energy and power from the organizers’ scoring run, not only input values, are decisive.",
         ],
-        "preset_note": "Materialzustände sind feste Startannahmen, keine Challenge-Vorgaben: DT 0,224, Al 2,7 und Be 1,85 g/cm³; Anfangstemperatur 1,55 × 10⁻³ eV (≈18 K). Physikalische Eignung prüfen. Carbon wird wegen der enthaltenen CH/DLC-EOS nicht angeboten; W und eigene Tabellen benötigen eine geprüfte Materialzuordnung und sind hier noch nicht unterstützt.",
-        "implementation_limits": "m150304 unterstützt höchstens 100 Pulspunkte und 100 Schichten insgesamt. nreduce bleibt für die Auswertung bei 1. Standardmäßig wird jeder Zeitschritt gespeichert (erhöhter Speicherbedarf); gröbere Ausgabe kann die Prüfung unvollständig machen. Das Formular ersetzt keine vollständige Challenge-Validierung.",
+        "preset_note": "Material states are fixed starting assumptions, not challenge requirements: DT 0.224, Al 2.7, and Be 1.85 g/cm³; initial temperature 1.55 × 10⁻³ eV (≈18 K). Check physical suitability. Carbon is unavailable because its supplied EOS includes CH/DLC; W and custom tables require a verified material mapping and are not supported here yet.",
+        "implementation_limits": "m150304 supports at most 100 pulse points and 100 total layers. nreduce remains 1 for analysis. Every timestep is saved by default (higher memory use); coarser output can make verification incomplete. The form does not replace full challenge validation.",
     }
 
 

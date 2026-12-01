@@ -26,7 +26,7 @@ function currentValue(parameter: SamplingParameter): string {
     );
   }
   return typeof parameter.value === "number"
-    ? parameter.value.toLocaleString("de-DE", { maximumSignificantDigits: 8 })
+    ? parameter.value.toLocaleString("en-US", { maximumSignificantDigits: 8 })
     : parameter.value;
 }
 
@@ -59,11 +59,11 @@ export function SobolSamplingControls({
     <section aria-labelledby="sampling-title" className="space-y-4 rounded-lg border p-4 sm:p-5">
       <div className="space-y-1">
         <h3 id="sampling-title" className="text-sm font-semibold">
-          Laufplanung
+          Run planning
         </h3>
         <p className="text-xs text-muted-foreground">
-          Physikalische Designparameter einzeln fixieren oder gemeinsam mit Sobol variieren.
-          Numerische Einstellungen bleiben unverändert.
+          Fix physical design parameters individually or vary them together using Sobol sampling.
+          Numerical settings remain unchanged.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -75,7 +75,7 @@ export function SobolSamplingControls({
           disabled={pending}
           onClick={() => onEnabledChange(false)}
         >
-          Einzellauf
+          Single run
         </Button>
         <Button
           type="button"
@@ -91,21 +91,21 @@ export function SobolSamplingControls({
             onEnabledChange(true);
           }}
         >
-          Sobol-Stichprobe
+          Sobol sampling
         </Button>
       </div>
       {enabled && (
         <>
           <p role="status" className="text-sm">
-            {dynamicCount} dynamisch · {parameters.length - dynamicCount} fixiert
+            {dynamicCount} variable · {parameters.length - dynamicCount} fixed
           </p>
           <p className="text-xs text-muted-foreground">
-            Fixiert = exakter Formularwert, solange der Eintrag im Design enthalten ist. Dynamisch =
-            Sobol-Werte im Bereich oder aus der gewählten Auswahl. Zahlenbereiche starten mit ±20 %
-            innerhalb der Vorgaben; ganzzahlige Werte werden diskret abgetastet. Zellzahlen,
-            Zonierung, Zeitschritte, maximale Schrittzahl, Unterzyklen und Ausgabeeinstellungen
-            bleiben auf ihren Formularwerten. Sie sind dort weiterhin manuell änderbar, aber nicht
-            Teil der physikalischen Optimierung.
+            Fixed = exact form value while the entry remains in the design. Variable = Sobol values
+            within the range or from the selected options. Numeric ranges start at ±20% within the
+            constraints; integer values are sampled discretely. Cell counts, zoning, timesteps,
+            maximum step count, subcycles, and output settings retain their form values. You can
+            still edit them manually in the form, but they are not part of the physical
+            optimization.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -115,7 +115,7 @@ export function SobolSamplingControls({
               disabled={pending}
               onClick={() => onRangesChange({})}
             >
-              Alle fixieren
+              Fix all
             </Button>
             <Button
               type="button"
@@ -132,7 +132,7 @@ export function SobolSamplingControls({
                 )
               }
             >
-              Alle freien physikalischen Parameter dynamisch
+              Vary all free physical parameters
             </Button>
             <Button
               type="button"
@@ -144,7 +144,7 @@ export function SobolSamplingControls({
                 onCountChange(16);
               }}
             >
-              Geometrievoreinstellung · 16 Läufe
+              Geometry preset · 16 runs
             </Button>
           </div>
           <div className="space-y-3">
@@ -156,7 +156,7 @@ export function SobolSamplingControls({
               return (
                 <details key={group} open={groupIndex === 0} className="rounded-md border">
                   <summary className="cursor-pointer p-3 text-sm font-medium">
-                    {group} · {groupDynamicCount}/{groupParameters.length} dynamisch
+                    {group} · {groupDynamicCount}/{groupParameters.length} variable
                   </summary>
                   <div className="space-y-3 border-t p-3">
                     {groupParameters.map((parameter) => {
@@ -167,7 +167,7 @@ export function SobolSamplingControls({
                             <div className="min-w-0 space-y-1">
                               <p className="text-sm font-medium">{parameter.label}</p>
                               <p className="text-xs text-muted-foreground">
-                                Aktueller Wert: {currentValue(parameter)}
+                                Current value: {currentValue(parameter)}
                               </p>
                               {parameter.disabledReason && (
                                 <p className="text-xs text-muted-foreground">
@@ -180,7 +180,7 @@ export function SobolSamplingControls({
                               size="sm"
                               variant={range ? "secondary" : "outline"}
                               aria-pressed={!!range}
-                              aria-label={`${parameter.label}: ${range ? "dynamisch, auf fixiert umstellen" : "fixiert, auf dynamisch umstellen"}`}
+                              aria-label={`${parameter.label}: ${range ? "variable, switch to fixed" : "fixed, switch to variable"}`}
                               disabled={pending || (!range && !!parameter.disabledReason)}
                               onClick={() => {
                                 const nextRanges = { ...ranges };
@@ -189,7 +189,7 @@ export function SobolSamplingControls({
                                 onRangesChange(nextRanges);
                               }}
                             >
-                              {range ? "Dynamisch" : "Fixiert"}
+                              {range ? "Variable" : "Fixed"}
                             </Button>
                           </div>
                           {range?.kind === "number" && parameter.kind === "number" && (
@@ -226,11 +226,11 @@ export function SobolSamplingControls({
                           {range?.kind === "choices" && parameter.kind === "choices" && (
                             <div
                               role="group"
-                              aria-label={`${parameter.label}: dynamische Auswahl`}
+                              aria-label={`${parameter.label}: variable selection`}
                               className="space-y-2"
                             >
                               <p className="text-xs text-muted-foreground">
-                                Mindestens zwei Optionen wählen.
+                                Select at least two options.
                               </p>
                               <div className="flex flex-wrap gap-2">
                                 {parameter.options.map((option) => {
@@ -268,8 +268,8 @@ export function SobolSamplingControls({
                           )}
                           {range?.kind === "order" && (
                             <p className="text-xs text-muted-foreground">
-                              Sobol wählt Permutationen der Formularschichten; alle Werte bleiben an
-                              ihrer Schicht.
+                              Sobol selects permutations of the layers in the form; all values
+                              remain attached to their layer.
                             </p>
                           )}
                         </div>
@@ -281,7 +281,7 @@ export function SobolSamplingControls({
             })}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="sobol-count">Anzahl der Läufe</Label>
+            <Label htmlFor="sobol-count">Number of runs</Label>
             <Select
               value={String(count)}
               onValueChange={(value) => onCountChange(Number(value))}
@@ -293,38 +293,37 @@ export function SobolSamplingControls({
               <SelectContent>
                 {SOBOL_SAMPLE_COUNTS.map((sampleCount) => (
                   <SelectItem key={sampleCount} value={String(sampleCount)}>
-                    {sampleCount} Läufe
+                    {sampleCount} runs
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <p className="text-xs text-muted-foreground">
-            Das Formular definiert die maximale Schicht- und Pulspunktzahl. Nach einer Umordnung
-            bleiben die ersten N Schichten aktiv. Bei weniger Pulspunkten werden vorhandene Punkte
-            gleichmäßig nach Index ausgewählt; Anfang und Ende bleiben erhalten. Größere Strukturen
-            zuerst im Formular anlegen. Werte entfallener Einträge werden nicht verwendet.
+            The form defines the maximum numbers of layers and pulse points. After reordering, the
+            first N layers remain active. When using fewer pulse points, existing points are
+            selected uniformly by index; the endpoints are preserved. Create larger structures in
+            the form first. Values of omitted entries are not used.
           </p>
           <p className="text-xs text-muted-foreground">
-            Pulsdauer = Endzeit − Anfangszeit. Keine automatische Anpassung von Pulszeiten oder
-            Leistungen: Die Energie muss zur jeweiligen Wellenlänge passen, der Punktabstand
-            mindestens 0,1 ns betragen und die Leistung höchstens 330 TW. Nullleistung am Anfang und
-            Ende sowie alle festen Challenge-Vorgaben bleiben unveränderlich. Inkompatible
-            Stichproben verhindern weitere Starts; bereits gestartete Läufe bleiben erhalten.
+            Pulse duration = end time − start time. Pulse times and powers are not adjusted
+            automatically: energy must match the wavelength budget, point spacing must be at least
+            0.1 ns, and power must not exceed 330 TW. Zero power at the start and end and all fixed
+            challenge requirements remain mandatory. Incompatible samples prevent further starts;
+            already started runs are preserved.
           </p>
           <p className="text-xs text-muted-foreground">
-            Adaptive Lauffolge: Vor jedem Lauf werden Zahlenbereiche physikalischer Parameter bei
-            gleichbleibender Breite um den bisherigen kompatiblen Bestwert (vorläufiges ρ̄R)
-            verschoben, begrenzt durch Eingabevorgaben. Kompatibel sind abgeschlossene Läufe mit
-            gleicher Wellenlänge, Materialfolge und fixierten Werten; fehlgeschlagene Verifikationen
-            zählen nicht. Ohne passende Ergebnisse gelten die Formularbereiche. Auswahl- und
-            Reihenfolgeoptionen bleiben erhalten. Fixierte Werte bleiben aus dem Formular erhalten.
-            Der nächste Lauf startet erst nach Abschluss des vorherigen; das Browserfenster muss
-            geöffnet bleiben. Sobol-Punkte sind reproduzierbar, die adaptive Folge hängt von den
-            verfügbaren Ergebnissen ab. Keine Sensitivitätsanalyse; wenige Läufe decken große
-            Parameterräume nur grob ab. Diskrete Auswahl und entfallene Einträge können gleiche
-            Designs erzeugen. Nach Änderungen an Anzahl oder Reihenfolge der Formularschichten
-            beziehungsweise Pulspunktzahl Parameter neu wählen.
+            Adaptive run sequence: before each run, numeric ranges for physical parameters are
+            shifted at constant width around the best compatible result so far (provisional ρ̄R),
+            bounded by input constraints. Compatible runs are completed runs with the same
+            wavelength, material sequence, and fixed values; failed verifications are excluded.
+            Without matching results, the form ranges are used. Choice and ordering options are
+            preserved. Fixed values remain those from the form. Each run starts only after the
+            previous one completes; keep the browser window open. Sobol points are reproducible, but
+            the adaptive sequence depends on the available results. This is not a sensitivity
+            analysis; a few runs only sparsely cover large parameter spaces. Discrete choices and
+            omitted entries can produce identical designs. Reselect parameters after changing the
+            number or order of layers or the number of pulse points in the form.
           </p>
         </>
       )}

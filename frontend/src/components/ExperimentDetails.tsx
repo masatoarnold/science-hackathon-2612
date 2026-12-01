@@ -4,7 +4,11 @@ import { Copy, X } from "lucide-react";
 import { ExperimentStatusBadge } from "@/components/ExperimentStatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { pulseEnergy, type ChallengeDesign, type DesignConfiguration } from "@/lib/challenge-design";
+import {
+  pulseEnergy,
+  type ChallengeDesign,
+  type DesignConfiguration,
+} from "@/lib/challenge-design";
 import {
   hasComparableCompression,
   isActive,
@@ -16,7 +20,7 @@ import { LocalRefinementControls } from "./LocalRefinementControls";
 import { RunExports } from "./RunExports";
 
 function formatNumber(value: number): string {
-  return value.toLocaleString("de-DE", { maximumSignificantDigits: 5 });
+  return value.toLocaleString("en-US", { maximumSignificantDigits: 5 });
 }
 
 export function ExperimentDetails({
@@ -77,9 +81,7 @@ export function ExperimentDetails({
       } catch (error) {
         if (controller.signal.aborted) return;
         refreshAgain = true;
-        setDetailsError(
-          error instanceof Error ? error.message : "Laufdetails konnten nicht geladen werden.",
-        );
+        setDetailsError(error instanceof Error ? error.message : "Could not load run details.");
       } finally {
         if (!controller.signal.aborted && refreshAgain) timer = setTimeout(refresh, 1000);
       }
@@ -95,7 +97,10 @@ export function ExperimentDetails({
   const result = details?.result ?? run.summary;
   const score = result?.compression?.value_g_cm2;
   const canRefine =
-    run.status === "completed" && score !== undefined && Number.isFinite(score) && score >= 0 &&
+    run.status === "completed" &&
+    score !== undefined &&
+    Number.isFinite(score) &&
+    score >= 0 &&
     result?.verification?.status !== "failed";
   const lastOutputTime = result?.last_output_time_s ?? result?.final_time_s;
   const outerRadius = design
@@ -110,7 +115,7 @@ export function ExperimentDetails({
           <div className="space-y-2">
             <CardTitle>
               <h2 ref={headingRef} tabIndex={-1} id="run-details-title" className="outline-none">
-                Lauf {number}
+                Run {number}
               </h2>
             </CardTitle>
             <ExperimentStatusBadge status={run.status} />
@@ -120,7 +125,7 @@ export function ExperimentDetails({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Laufdetails schließen"
+              aria-label="Close run details"
               onClick={onClose}
             >
               <X aria-hidden="true" />
@@ -128,15 +133,15 @@ export function ExperimentDetails({
           )}
         </div>
         <CardDescription>
-          <time dateTime={run.created_at}>{new Date(run.created_at).toLocaleString("de-DE")}</time>
-          {run.scoring_of && <span className="ml-2">· Lokaler Scoring-Lauf</span>}
+          <time dateTime={run.created_at}>{new Date(run.created_at).toLocaleString("en-US")}</time>
+          {run.scoring_of && <span className="ml-2">· Local scoring run</span>}
           <span className="mt-1 block break-all font-mono text-xs">{run.id}</span>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6 xl:max-h-[calc(100dvh-21rem)] xl:overflow-y-auto">
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={onUseParameters} disabled={pending || !design}>
-            <Copy aria-hidden="true" /> Parameter übernehmen
+            <Copy aria-hidden="true" /> Use parameters
           </Button>
           {isActive(run.status) && (
             <Button
@@ -145,12 +150,12 @@ export function ExperimentDetails({
               onClick={() => onCancel(run.id)}
               disabled={pending || run.status === "cancelling"}
             >
-              Lauf abbrechen
+              Cancel run
             </Button>
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          Parameter als Vorlage übernehmen und variieren. Dieser Lauf bleibt unverändert.
+          Use these parameters as a template and adjust them. This run remains unchanged.
         </p>
         {run.error && (
           <p role="alert" className="text-sm text-destructive">
@@ -165,10 +170,10 @@ export function ExperimentDetails({
 
         <section aria-labelledby="experiment-results-title" className="space-y-4">
           <h3 id="experiment-results-title" className="text-sm font-semibold">
-            Ergebnisse
+            Results
           </h3>
           <div className="rounded-lg border bg-muted/30 p-4">
-            <p className="text-xs text-muted-foreground">Maximale DT-Kompression · ρ̄R</p>
+            <p className="text-xs text-muted-foreground">Maximum DT compression · ρ̄R</p>
             <p className="mt-2 text-3xl font-semibold tabular-nums">
               {result?.compression ? formatNumber(result.compression.value_g_cm2) : "—"}
               <span className="ml-2 text-sm font-normal text-muted-foreground">g/cm²</span>
@@ -177,13 +182,13 @@ export function ExperimentDetails({
           {result ? (
             <dl className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <dt className="text-muted-foreground">Letzte Ausgabezeit</dt>
+                <dt className="text-muted-foreground">Last output time</dt>
                 <dd className="mt-1 tabular-nums">
                   {lastOutputTime == null ? "—" : `${formatNumber(lastOutputTime * 1e9)} ns`}
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Laserenergie (MULTI)</dt>
+                <dt className="text-muted-foreground">Laser energy (MULTI)</dt>
                 <dd className="mt-1 tabular-nums">
                   {result.laser_energy_erg === null
                     ? "—"
@@ -193,13 +198,13 @@ export function ExperimentDetails({
               {result.compression && (
                 <>
                   <div>
-                    <dt className="text-muted-foreground">Zeitpunkt des Maximums</dt>
+                    <dt className="text-muted-foreground">Time of maximum</dt>
                     <dd className="mt-1 tabular-nums">
                       {formatNumber(result.compression.time_s * 1e9)} ns
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-muted-foreground">Radius am Maximum</dt>
+                    <dt className="text-muted-foreground">Radius at maximum</dt>
                     <dd className="mt-1 tabular-nums">
                       {formatNumber(result.compression.radius_cm * 1e4)} µm
                     </dd>
@@ -207,25 +212,23 @@ export function ExperimentDetails({
                 </>
               )}
               <div>
-                <dt className="text-muted-foreground">Ausgabezeitpunkte</dt>
-                <dd className="mt-1 tabular-nums">{result.frames.toLocaleString("de-DE")}</dd>
+                <dt className="text-muted-foreground">Saved frames</dt>
+                <dd className="mt-1 tabular-nums">{result.frames.toLocaleString("en-US")}</dd>
               </div>
             </dl>
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
               {isActive(run.status)
-                ? "Ergebnisse erscheinen nach Abschluss der Auswertung."
-                : "Keine Ergebnisse verfügbar."}
+                ? "Results will appear once processing is complete."
+                : "No results available."}
             </p>
           )}
           {result && !result.compression && (
-            <p className="text-sm text-muted-foreground">
-              Keine sphärische DT-Auswertung verfügbar.
-            </p>
+            <p className="text-sm text-muted-foreground">No spherical DT analysis available.</p>
           )}
           <p className="text-xs text-muted-foreground">
-            ρ̄R = 3 M_DT / (4π R²), maximiert über Zeit und Radien, die mindestens 50 % der DT-Masse
-            einschließen.
+            ρ̄R = 3 M_DT / (4π R²), maximized over time and radii enclosing at least 50% of the DT
+            mass.
           </p>
         </section>
 
@@ -252,64 +255,64 @@ export function ExperimentDetails({
 
         <section aria-labelledby="saved-parameters-title" className="space-y-3 border-t pt-4">
           <h3 id="saved-parameters-title" className="text-sm font-semibold">
-            Gespeicherte Parameter
+            Saved parameters
           </h3>
           {design ? (
             <>
               <dl className="grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <dt className="text-muted-foreground">Wellenlänge</dt>
+                  <dt className="text-muted-foreground">Wavelength</dt>
                   <dd>{design.wavelength_nm} nm</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Pulsenergie (Eingabe)</dt>
+                  <dt className="text-muted-foreground">Pulse energy (input)</dt>
                   <dd>{formatNumber(pulseEnergy(design.pulse))} MJ</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">DT-Radius</dt>
+                  <dt className="text-muted-foreground">DT radius</dt>
                   <dd>{formatNumber(design.fuel_radius_um)} µm</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Außenradius R₀</dt>
+                  <dt className="text-muted-foreground">Outer radius R₀</dt>
                   <dd>{formatNumber(outerRadius!)} µm</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">DT-Tabellensatz</dt>
+                  <dt className="text-muted-foreground">DT table set</dt>
                   <dd>{design.fuel_material}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">DT-Zellen</dt>
-                  <dd>{design.fuel_cells.toLocaleString("de-DE")}</dd>
+                  <dt className="text-muted-foreground">DT cells</dt>
+                  <dd>{design.fuel_cells.toLocaleString("en-US")}</dd>
                 </div>
               </dl>
               <div className="text-sm">
-                <p className="text-muted-foreground">Ablator · innen → außen</p>
+                <p className="text-muted-foreground">Ablator · inside → outside</p>
                 {design.ablator_layers.length ? (
                   <ol className="mt-1 list-decimal space-y-1 pl-5">
                     {design.ablator_layers.map((layer, index) => (
                       <li key={index}>
                         {layer.material} · {formatNumber(layer.thickness_um)} µm ·{" "}
-                        {layer.cells.toLocaleString("de-DE")} Zellen
+                        {layer.cells.toLocaleString("en-US")} cells
                       </li>
                     ))}
                   </ol>
                 ) : (
-                  <p>Kein Ablator</p>
+                  <p>No ablator</p>
                 )}
               </div>
               <details className="text-sm">
                 <summary className="cursor-pointer font-medium">
-                  Laserpuls · {design.pulse.length} Stützpunkte
+                  Laser pulse · {design.pulse.length} control points
                 </summary>
                 <div className="mt-2 max-h-56 overflow-auto">
                   <table className="w-full text-left tabular-nums">
-                    <caption className="sr-only">Gespeicherter Laserpuls</caption>
+                    <caption className="sr-only">Saved laser pulse</caption>
                     <thead>
                       <tr>
                         <th scope="col" className="py-2">
-                          Zeit (ns)
+                          Time (ns)
                         </th>
-                        <th scope="col">Leistung (TW)</th>
+                        <th scope="col">Power (TW)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -330,27 +333,24 @@ export function ExperimentDetails({
               className={`text-sm ${designError ? "text-destructive" : "text-muted-foreground"}`}
             >
               {run.source !== "challenge"
-                ? "Für diesen Lauf ist kein strukturiertes Challenge-Design gespeichert."
-                : designError || "Gespeicherte Parameter werden geladen …"}
+                ? "No structured challenge design is saved for this run."
+                : designError || "Loading saved parameters …"}
             </p>
           )}
         </section>
 
         <p className="rounded-md border p-3 text-xs text-muted-foreground">
           {run.challenge_validated
-            ? "Challenge-Vorgaben validiert. Der offizielle Score erfordert den Scoring-Lauf der Veranstalter."
-            : "Challenge-Vorgaben nicht validiert. Ein abgeschlossener Lauf bestätigt nur Ausführung und Auswertung, nicht die Gültigkeit für die Einreichung."}
+            ? "Challenge requirements validated. An official score requires the organizers’ scoring run."
+            : "Challenge requirements not validated. A completed run confirms execution and processing only, not submission eligibility."}
         </p>
         <details>
-          <summary className="cursor-pointer text-sm font-medium">Simulationsprotokoll</summary>
+          <summary className="cursor-pointer text-sm font-medium">Simulation log</summary>
           {details?.truncated && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Nur die letzten 64 KiB werden angezeigt.
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">Only the last 64 KiB are shown.</p>
           )}
           <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs">
-            {details?.log ||
-              (details ? "Noch kein Protokoll verfügbar." : "Protokoll wird geladen …")}
+            {details?.log || (details ? "No log available yet." : "Loading log …")}
           </pre>
         </details>
       </CardContent>
