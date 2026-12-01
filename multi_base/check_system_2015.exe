@@ -1,0 +1,76 @@
+#=============================================================================#
+#                                                                             # 
+#     This shell procedure checks that the operating system is compatible     #
+#     with r94-system: commands, compiler, inlcudes, and libraries            #
+#                                                                             # 
+#     Rafael Ramis, 8th April 2015                                            #
+#                                                                             # 
+#=============================================================================#
+#
+#-----Routine to print a message and set error condition-----------------------
+error() {
+   echo '       ERROR :' $1
+   exit 1
+}
+#-----Routine to check if command is available---------------------------------
+exists() {
+   type $1 >k.a 2>k.a || error "COMMAND $1 IS NOT AVAILABLE" || exit 1
+   echo "       COMMAND $1 IS AVAILABLE"
+}
+#------------------------------------------------------------------------------
+echo "CHECK gfortran COMPILER"
+cat >k.f<<EOF
+      program main
+      print *,'      FORTRAN COMPILER AND LINKER SEEM TO BE OK'
+      end
+EOF
+gfortran k.f 2>>k.a || error 'CANNOT COMPILE TEST PROGRAM k.f' || exit 1
+./a.out             || error 'CANNOT EXECUTE a.out' || exit 1
+rm k.* a.out
+#------------------------------------------------------------------------------
+echo "CHECK gcc COMPILER"
+cat >k.c<<EOF
+      main(){
+      printf("       C COMPILER AND LINKER SEEM TO BE OK\n");
+      exit(0);
+      }
+EOF
+gcc k.c 2>>k.a      || error 'CANNOT COMPILE TEST PROGRAM k.c' || exit 1
+./a.out             || error 'CANNOT EXECUTE a.out'            || exit 1
+rm k.* a.out
+#------------------------------------------------------------------------------
+echo "CHECK X11 INCLUDE FILES"
+cat >k.c<<EOF
+#include <X11/Xlib.h>
+      main(){
+      printf("       X11 INCLUDE FILES SEEM TO BE OK\n");
+      exit(0);
+      }
+EOF
+gcc k.c 2>>k.a      || error 'CANNOT COMPILE TEST PROGRAM k.c' || exit 1
+./a.out             || error 'CANNOT EXECUTE a.out'            || exit 1
+rm k.* a.out
+#------------------------------------------------------------------------------
+echo "CHECK X11 LIBRARY"
+cat >k.c<<EOF
+#include <X11/Xlib.h>
+      main(){
+      Display *display;
+      display=XOpenDisplay(":0.0");
+      XCloseDisplay(display);
+      printf("       X11 LIBRARY SEEMS TO BE OK\n");
+      exit(0);
+      }
+EOF
+gcc -c k.c 2>>k.a   || error 'CANNOT COMPILE TEST PROGRAM k.c' || exit 1
+gcc -o a.out k.o -lX11 2>>k.a || error 'CANNOT BUILD a.out'    || exit 1
+./a.out             || error 'CANNOT EXECUTE a.out'            || exit 1
+rm k.* a.out
+#------------------------------------------------------------------------------
+echo "CHECK REQUIRED COMMANDS"
+   exists xterm    || exit 1
+rm k.*
+#------------------------------------------------------------------------------
+echo "EVERYTHING SEEMS TO BE OK"
+exit 0
+#------------------------------------------------------------------------------

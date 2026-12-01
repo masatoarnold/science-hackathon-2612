@@ -1,0 +1,247 @@
+-------------------------------------------------------------------------
+
+     MULTI-IFE - A One-Dimensional Computer Code for Inertial Fusion 
+                     Energy (IFE) Target Simulations
+
+                  R.Ramis (1) and J.Meyer-ter-Vehn (2)
+
+   (1) E.T.S.I.Aeronautica y del Espacio, Universidad Politecnica 
+                         de Madrid, Spain
+   (2) Max-Planck-Institut Fuer Quantenoptik, Garching, Germany
+
+-------------------------------------------------------------------------
+
+         PROGRAM VERSION
+
+This version of the code corresponds  to the paper  submited to "Computer
+Physics Communications" in 2015
+
+-------------------------------------------------------------------------
+Firstly the tar.gz file distributed by CPC, for example, package.tar.gz, must be unpacked.
+ 
+  tar xvfz package.tar.gz
+
+A subdirectory  called "multi_base"  is then  created.  (If you are reading
+this file, probably you have already done this step).  The base directory
+can be optionally renamed or moved to a different place in the filesystem
+(e.g., to  have several  concurrent  installations).  The  base directory
+contains:
+
+   * archive: subdirectory containing "modules" as "tar" archives.
+
+   * archive/MULTI-IFE-2015: self standing version (see above)
+
+   * doc: subdirectory with documentation files.
+
+   * README: this file.
+
+   * INSTALL: main installation procedure.
+
+   * install_*: specific installations procedures.
+
+   * check_system_2015.exe: procedure to check OS configuration.
+
+   * MULTI: procedure to start hydrocode GUI 
+
+   * R94: procedure to start r94-system GUI 
+
+ 
+   
+         INSTALLATION AS SELF STANDING CODE
+
+All  components  of  the  code  are  packed  in a  "tar"  archive  called
+MULTI-IFE-2015. All files should be unpacked in a user defined directory.
+For example, in  a Linux system  with the MULTI-IFE-2015 "tar" archive  present  in the current directory, type:
+
+    mkdir multi
+    cd multi
+    tar xvf ../MULTI-IFE-2015
+
+The following files are unpacked:
+
+  * m150304.f95: FORTRAN source code (version March 4, 2015)
+
+  * Input file for the examples: 2015CPC.input, 2015PRE.input,
+    2015IND.input, and 2015DIR.input.
+
+  * Output files for the examples: 2015CPC.output, 2015PRE.output,
+    2015IND.output, and 2015DIR.output.
+
+  * Subdirectory "tables" containing files with  the material tables used
+    in the examples.
+
+  * Subdirectory "cases" containing the same examples, but  in individual 
+    "tar" archives.
+
+  * 2015-MULTI-IFE.pdf: technical   manual  describing program structure,
+    file format, and examples.
+
+  * MODINFO: basic information.
+
+  * README: additional information.
+
+  * FILELIST: list of packed files.
+
+  * CHECKSUM: two checksum  values for each  packed file  (as returned by
+    Linux command "sum" with options "-s" and "-r", respectively.
+
+First, the code must be compiled. In Linux systems use:
+
+    gfortran m150304.f95
+
+to generate the executable. Then copy one of the examples into input file
+"fort.12". In WINDOWS systems one should modify path names  in "fort.12",
+changing "/" by "\".
+
+    cp 2015IND.input fort.12
+
+and execute the code
+
+    ./a.out
+
+Files "fort.10" and  "fort.11" contain  the  results.  The output  on the 
+screen should be equal to the contents of file "2015IND.output". The self
+standing mode does not include any graphic post-processor.
+
+-------------------------------------------------------------------------
+
+         INSTALLATION WITH GRAPHIC ENVIRONMENT
+
+This option is only available for Linux systems.  "MULTI-IFE" is a member 
+of a family of codes that can be run on a common Graphic User's Interface
+(GUI), that includes  graphic post-processors  and  programing tools. The
+interface is based on the modular r94-programing  system.  That system is 
+installed as set of subdirectories of a base directory. This structure is
+created when the distribution pack is installed by typing: 
+
+    tar xvfz package.tar.gz
+
+where  "package.tar.gz"  is  the  name  of the file distributed by CPC. A
+subdirectory  called "multi_base"  is then  created.  (If you are reading
+this file, probably you have already done this step).  The base directory
+can be optionally renamed or moved to a different place in the filesystem
+(e.g., to  have several  concurrent  installations).  The  base directory
+contains:
+ 
+   * archive: subdirectory containing "modules" as "tar" archives.
+
+   * archive/MULTI-IFE-2015: self standing version (see above)
+
+   * r94: subdirectory whose subdirectories are installed "modules":
+     individual files with source code, data, executables, etc.
+
+   * cases: subdirectory with  simulation cases,  each one in  a separate
+     subdirectory.
+
+   * doc: subdirectory with documentation files.
+
+   * work: working subdirectory.
+
+   * README: this file.
+
+   * INSTALL: main installation procedure.
+
+   * install_*: specific installations procedures.
+
+   * check_system_2015.exe: procedure to check OS configuration.
+
+   * MULTI: procedure to start hydrocode GUI 
+
+   * R95: procedure to start r94-system GUI 
+
+Once  the  base   directory  has  been  created,  the  system  should  be 
+"installed"  (install  and  compile  "modules"  and create  configuration 
+files). Just type:
+
+     ./INSTALL
+
+If this procedure  fails, probably you have to  reconfigure your computer
+and download some components. In that case run the procedure
+
+     ./check_system_2015.exe
+
+to get additional information,  and read  documents  "doc/*.pdf". Typical
+problems are:
+
+   * You are using a non supported operating system (like MS-Windows). In
+     that case,  you can use the code  only in  the  self  standing  mode
+     described above.
+   
+   * Current directory is not  writable or hard disk is full (about 30 Mb
+     are required).
+
+   * Some  components  of  the   Linux  system  are  missing (C-compiler,
+     libraries,  include  files, ... ). The  operating  system should  be 
+     installed/upgraded as "developing system".
+
+   * A  problem  appear  if  the "xterm" command  has not been installed, 
+     because the interface uses, by default, "xterm" shells to edit files
+     and execute  programs. Although the  menu  option "File"-->"Options" 
+     allows  to select  "gnome-terminal" instead "xterm",  it is strongly
+     recomended to install "xterm".
+
+In  principle, procedure  "INSTALL"   tries  only  to   install   missing
+components.   So  that  it   can  be  used   to complete  a  non-finished
+installation,  to  repair  a  damaged  system  (after  removing   damaged 
+components), and to check the installation.
+
+-------------------------------------------------------------------------
+
+         FIRST STEPS WITH GRAPHIC ENVIRONMENT
+
+  1 - Start the graphic interface by typing
+
+          ./MULTI
+
+      a window with title "Manager2015" should appear.
+
+  2 - Select one of the "cases", for example, "2015IND". 
+
+  3 - Use "Case"-->"Run" to run the simulation (about 20 seconds)
+
+  4 - Use "Launch"-->"Multi1D - tool" to start a window with title
+      "m1dpp6".
+
+  5 - Use "Launch"-->"2D viewer" to start a window with title "plot2d".
+     
+  6 - Select again the "case" named "2015IND", the "m1dpp6" window will
+      display a list of variables.
+
+  7 - Select  "X(x,t) Position of interfaces (cm)"   and    "Actions"-->
+      "Plot 2D (time)".
+
+  8 - In "plot2d" window, select "actions"-->"auto XY". The trajectories
+      of interfaces as functions of time will be drawn.
+
+  9 - Read document "doc/2015-doc-GUI.pdf" for more detailed information. 
+
+-------------------------------------------------------------------------
+
+         DEINSTALL PACKAGE
+
+All  files  have been installed  in subdirectories  of base directory, so 
+that to deinstall the system, simply delete this directory.
+
+-------------------------------------------------------------------------
+
+         LICENSE CONDITIONS
+
+These programs may be  freely redistributed  under the condition that the
+copyright notices (including the copy of this notice in the code comments
+are not removed, and no compensation is received.  Private, research, and
+institutional use is free.  You may distribute  modified versions of this
+code UNDER THE CONDITION THAT  THIS CODE AND ANY MODIFICATIONS MADE TO IT
+IN  THE SAME  FILE REMAIN  UNDER COPYRIGHT  OF THE ORIGINAL  AUTHOR, BOTH
+SOURCE AND  OBJECT  CODE ARE MADE  FREELY AVAILABLE  WITHOUT  CHARGE, AND
+CLEAR NOTICE IS GIVEN OF THE MODIFICATIONS.  Distribution of this code as
+part  of a commercial  system is  permissible ONLY  BY DIRECT ARRANGEMENT
+WITH THE AUTHOR.  (If  you  are not  directly  supplying  this  code to a
+customer, and  you  are instead  telling them  how they can obtain it for
+free, then you are not required  to  make  any  arrangement.) There is no
+warranty whatsoever.  Use at your own risk.
+
+-------------------------------------------------------------------------
+
+         July 4, 2015
+
+-------------------------------------------------------------------------

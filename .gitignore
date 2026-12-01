@@ -2,6 +2,8 @@
 __pycache__/
 *.py[cod]
 .venv/
+backend/.multi-ife/
+backend/runs/
 
 # dependencies (bun install)
 node_modules

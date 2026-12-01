@@ -4,6 +4,7 @@ import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { SimulationPanel } from "@/components/SimulationPanel";
 import "./index.css";
 
 type Message = {
@@ -38,8 +39,8 @@ export function App() {
   }
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center p-4 sm:p-6">
-      <Card className="flex h-[min(720px,calc(100vh-2rem))] w-full max-w-3xl gap-0 overflow-hidden">
+    <main className="mx-auto grid min-h-screen w-full max-w-7xl items-start gap-6 p-4 sm:p-6 lg:grid-cols-2">
+      <Card className="flex h-[min(720px,calc(100vh-2rem))] min-w-0 w-full gap-0 overflow-hidden">
         <CardHeader className="border-b px-6 py-5">
           <CardTitle>Fusionbot</CardTitle>
         </CardHeader>
@@ -75,6 +76,9 @@ export function App() {
           </form>
         </CardContent>
       </Card>
+      <div className="min-w-0">
+        <SimulationPanel />
+      </div>
     </main>
   );
 }

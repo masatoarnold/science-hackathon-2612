@@ -1,0 +1,182 @@
+# =============================================================================
+# This shell procedure installs the core of the r94 system 
+# =============================================================================
+#
+# It is assumed that
+#
+#    - The installation direction $MULTI exists and is the current directory
+#    - The packed modules are in subdirectories $MULTI/archive*
+#
+# =============================================================================
+#
+# procedure to create a directory ---------------------------------------------
+#
+mydir() {
+   if [ ! -d $1 ]
+   then
+      echo "$0 - create directory $1"
+      mkdir -p $1 || exit 1
+   fi 
+}
+#
+# procedure to install a module (only unpack file) -----------------------------
+#
+myinstall() {
+   x.0.find - $1
+   if [ $? = 0 ]
+   then
+      echo "$0 - unpacking [$1]"
+      x.1.install $1 || exit 1
+   fi
+}
+#
+# procedure to install and compile a kernel module (without using r94) --------
+#
+mymodule_boot() {
+   myinstall $1 
+   cd `x.0.find $1`
+   if [ -f lib.a -o -f lib.so ]
+   then
+      cd $MULTI
+   else
+      echo "$0 - compile files in [$1]"
+      echo
+      x.2.libgen x.2.trivial_r94 .
+      echo
+   fi
+   myalias $*
+}
+#
+# procedure to install and compile a module -----------------------------------
+#
+mymodule() {
+   myinstall $1 
+   cd `x.0.find $1`
+   if [ -f lib.a -o -f lib.so ]
+   then
+      cd $MULTI
+   else
+      echo
+      echo "$0 - compile files in [$1]"
+      x.2.library
+      echo
+   fi
+   myalias $*
+}
+#
+# Aliase modules --------------------------------------------------------------
+#
+myalias() {
+   name=$1
+   shift
+   for i in $*
+   do
+      x.0.find - $i 
+      if [ $? = 0 ]
+      then
+         echo "$0 - alias [$i] <-- [$name]"
+         x.1.alias $name $i
+      fi
+   done
+}
+#
+# =============================================================================
+# This is the entry point
+# =============================================================================
+#
+echo
+echo "$0 - enter procedure"
+# 
+# The installation directory is the current directory--------------------------
+#
+MULTI=`pwd`
+export MULTI
+echo "$0 - MULTI is $MULTI"
+#
+# create standard subdirectories ----------------------------------------------
+#
+mydir $MULTI/archive
+mydir $MULTI/r94
+mydir $MULTI/work
+mydir $MULTI/doc
+#
+# install boot module ---------------------------------------------------------
+#
+boot=boot-3.0
+if [ ! -d $MULTI/r94/$boot ]
+then
+   echo "$0 - install [$boot]"
+   for i in `ls -d $MULTI/archive*/$1`
+   do
+      if [ -f $i/$boot ]
+      then
+         source=$i/$boot
+         break
+      fi
+   done
+   if [ a$source = a ]
+   then
+      echo "$0 - error: source file not found"
+      echo
+      exit 1
+   else
+      echo "$0 - source is $source"
+   fi
+   mydir $MULTI/r94/$boot
+   cd $MULTI/r94/$boot
+   echo "$0 - unpack files"
+   tar xf $source
+   echo "$0 - update .s96_base"
+   echo 'pathto:$MULTI/r94/'$boot:$boot: >>$MULTI/.s96_base
+fi
+#
+# define environment ----------------------------------------------------------
+#
+   PATH=.:`$MULTI/r94/$boot/x.1.path`$PATH
+   export PATH
+#
+# dirty trick: this line is used to indicate that  [boot-3.0] is needed -------
+#
+   myinstall boot-3.0
+#
+# install kernel --------------------------------------------------------------
+#
+   mymodule_boot kernel-4.2 kernel-4.1 kernel-4.0 kernel-3.1
+#
+# install translator ----------------------------------------------------------
+#
+   mymodule_boot transl-4.1
+   boot=`x.0.find boot-3.0`
+   if [ ! -f $boot/r94 ]
+   then
+      echo "$0 - create translator $boot/r94"
+      x.2.build $boot/r94 `x.0.find transl-4.1`
+   fi
+#
+# install additional modules
+#
+   mymodule lib-4.1 lib-4.0 library-3.0
+   mymodule X-1.2 X-1.1
+   mymodule WT-1.1
+   mymodule Widgets-1.2 Widgets-1.0
+   mymodule examples-1.0
+   mymodule ProgManager-1.3
+   mymodule libA-1.0
+   mymodule doc-4.2
+#
+# copy some files -------------------------------------------------------------
+#
+   cd $MULTI/r94/ProgManager-1.3
+   for i in EDITOR.* SHELL.*
+   do
+      if [ ! -f $MULTI/work/$i ]
+      then
+         echo "$0 - copy file $i to "'$MULTI/work'
+         cp $i $MULTI/work
+      fi
+   done
+#
+# normal exit -----------------------------------------------------------------
+#
+echo "$0 - exit procedure"
+echo

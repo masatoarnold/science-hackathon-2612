@@ -1,0 +1,20 @@
+#------------------------------------------------------------------------------
+#   INSTALL everything
+#------------------------------------------------------------------------------
+core="install_core_2015.exe"
+MULTI=`dirname $0`
+cd $MULTI
+MULTI=`pwd`
+echo "$0 - MULTI is $MULTI"
+#---install core
+echo "$0 - execute $core"
+./$core || exit 1
+#---install packages
+for i in `ls install_*.exe`
+do
+   if [ ! $i = $core ]
+   then
+      echo "$0 - execute $i"
+      ./$i
+   fi
+done

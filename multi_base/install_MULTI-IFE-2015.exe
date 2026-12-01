@@ -1,0 +1,136 @@
+# =============================================================================
+# This shell procedure installs the MULTI-IFE
+# =============================================================================
+#
+# It is assumed that
+#
+#    - The installation direction $MULTI exists and is the current directory
+#    - The r94-core has been istalled
+#    - The packed modules are in subdirectories $MULTI/archive*
+#
+# =============================================================================
+#
+# procedure to create a directory ---------------------------------------------
+#
+mydir() {
+   if [ ! -d $1 ]
+   then
+      echo "$0 - create directory $1"
+      mkdir -p $1 || exit 1
+   fi 
+}
+#
+# procedure to install a module (only unpack file) -----------------------------
+#
+myinstall() {
+   x.0.find - $1
+   if [ $? = 0 ]
+   then
+      echo "$0 - unpacking [$1]"
+      x.1.install $1 || exit 1
+   fi
+}
+#
+# procedure to install and compile a kernel module (without using r94) --------
+#
+mymodule_boot() {
+   myinstall $1 
+   cd `x.0.find $1`
+   if [ -f lib.a -o -f lib.so ]
+   then
+      cd $MULTI
+   else
+      echo "$0 - compile files in [$1]"
+      echo
+      x.2.libgen x.2.trivial_r94 .
+      echo
+   fi
+   myalias $*
+}
+#
+# procedure to install and compile a module -----------------------------------
+#
+mymodule() {
+   myinstall $1 
+   cd `x.0.find $1`
+   if [ -f lib.a -o -f lib.so ]
+   then
+      cd $MULTI
+   else
+      echo
+      echo "$0 - compile files in [$1]"
+      x.2.library
+      echo
+   fi
+   myalias $*
+}
+#
+# Aliase modules --------------------------------------------------------------
+#
+myalias() {
+   name=$1
+   shift
+   for i in $*
+   do
+      x.0.find - $i 
+      if [ $? = 0 ]
+      then
+         echo "$0 - alias [$i] <-- [$name]"
+         x.1.alias $name $i
+      fi
+   done
+}
+# =============================================================================
+# This is the entry point
+# =============================================================================
+#
+echo
+echo "$0 - enter procedure"
+# 
+# The installation directory is the current directory--------------------------
+#
+MULTI=`pwd`
+export MULTI
+echo "$0 - MULTI is $MULTI"
+#
+# define environment ----------------------------------------------------------
+#
+   PATH=.:`$MULTI/r94/boot-3.0/x.1.path`$PATH
+   export PATH
+#
+# install modules
+#
+   mymodule m1d_env-1.4
+   mymodule m2d_env-1.2
+   mymodule multi_data-2.1 multi_data-2.0
+   mymodule plot-1.0
+   mymodule gr-1.0
+   mymodule rgl-3.0
+   mymodule CaseManager-1.1
+   myinstall MULTI-IFE-2015
+#
+# create case directory -------------------------------------------------------
+#
+   mydir $MULTI/cases
+#
+#  install test cases  -------------------------------------------------------
+   casedir=$MULTI/r94/MULTI-IFE-2015/cases
+   if [ -d $casedir ]
+   then
+      cd $casedir
+      for i in *
+      do
+         if [ ! -d $MULTI/cases/$i ]
+         then
+            echo "$0 - install case $i"
+            mydir $MULTI/cases/$i
+            cd $MULTI/cases/$i
+            tar xvf $MULTI/r94/MULTI-IFE-2015/cases/$i
+         fi
+      done
+   fi
+#
+# normal exit -----------------------------------------------------------------
+#
+echo "$0 - exit procedure"
+echo
